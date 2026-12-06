@@ -9,18 +9,23 @@ _spec.loader.exec_module(check_links)
 
 
 def test_extracts_inline_auto_and_bare_links():
-    md = "[a](https://a.example/x). <https://b.example> see https://c.example/y)."
+    md = "[a](https://a.org/x). <https://b.org> see https://c.org/y)."
     assert check_links.extract_links(md) == [
-        "https://a.example/x",
-        "https://b.example",
-        "https://c.example/y",
+        "https://a.org/x",
+        "https://b.org",
+        "https://c.org/y",
     ]
 
 
 def test_ignores_relative_and_mailto():
-    assert check_links.extract_links("[x](../ch01.md) [m](mailto:a@b.example)") == []
+    assert check_links.extract_links("[x](../ch01.md) [m](mailto:a@b.org)") == []
 
 
 def test_deduplicates():
-    md = "[a](https://a.example/x) and again https://a.example/x"
-    assert check_links.extract_links(md) == ["https://a.example/x"]
+    md = "[a](https://a.org/x) and again https://a.org/x"
+    assert check_links.extract_links(md) == ["https://a.org/x"]
+
+
+def test_ignores_local_and_example_hosts():
+    md = "http://localhost:11434/v1 http://127.0.0.1:9/v1 https://shop.example/x https://real.org/"
+    assert check_links.extract_links(md) == ["https://real.org/"]

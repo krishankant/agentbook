@@ -1,0 +1,23 @@
+import pytest
+
+from kestrel.config import load_settings, make_model
+from kestrel.models.base import ModelUnavailable
+
+
+def test_defaults_to_fake():
+    s = load_settings({})
+    assert (s.provider, s.model, s.db_path) == ("fake", "fake", "var/kestrel.db")
+
+
+def test_ollama_default_model():
+    assert load_settings({"KESTREL_PROVIDER": "ollama"}).model == "qwen3.5:4b"
+
+
+def test_unknown_provider_raises():
+    with pytest.raises(ValueError, match="fake, ollama, anthropic, openai"):
+        load_settings({"KESTREL_PROVIDER": "gemini"})
+
+
+def test_openai_requires_model():
+    with pytest.raises(ModelUnavailable, match="KESTREL_MODEL"):
+        make_model(load_settings({"KESTREL_PROVIDER": "openai"}))

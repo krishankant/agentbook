@@ -17,6 +17,8 @@ from pathlib import Path
 _URL = re.compile(r"https?://[^\s<>\"'`\]]+")
 _TRAILING = ").,;:!?"
 _UA = "agentbook-linkcheck"
+# addresses that only exist on the reader's machine, or are reserved for examples
+_SKIP_HOST = re.compile(r"^https?://(localhost|127\.0\.0\.1|[^/:]+\.example)([:/]|$)")
 _TIMEOUT = 15
 
 
@@ -28,6 +30,8 @@ def extract_links(markdown: str) -> list[str]:
         # an inline link's URL ends at its closing parenthesis
         if "](" in markdown[max(0, match.start() - 2) : match.start()]:
             url = url.split(")")[0]
+        if _SKIP_HOST.match(url):
+            continue
         if url not in seen:
             seen.append(url)
     return seen

@@ -1,0 +1,52 @@
+"""Settings come from environment variables, so the same code runs anywhere."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from kestrel.models.base import ChatModel, ModelUnavailable
+
+PROVIDERS = ("fake", "ollama", "anthropic", "openai")
+DEFAULT_MODELS = {"fake": "fake", "ollama": "qwen3.5:4b", "anthropic": "claude-haiku-5-5", "openai": ""}
+
+
+@dataclass(frozen=True)
+class Settings:
+    provider: str
+    model: str
+    db_path: str
+    ollama_url: str = "http://localhost:11434/v1"
+
+
+def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
+    provider = env.get("KESTREL_PROVIDER", "fake").strip().lower() or "fake"
+    if provider not in PROVIDERS:
+        raise ValueError(f"Unknown KESTREL_PROVIDER {provider!r}. Use one of: {', '.join(PROVIDERS)}")
+    return Settings(
+        provider=provider,
+        model=env.get("KESTREL_MODEL", "").strip() or DEFAULT_MODELS[provider],
+        db_path=env.get("KESTREL_DB", "").strip() or "var/kestrel.db",
+        ollama_url=env.get("OLLAMA_BASE_URL", "").strip() or "http://localhost:11434/v1",
+    )
+
+
+def make_model(settings: Settings) -> ChatModel:
+    if settings.provider == "fake":
+        from kestrel.models.fake import FakeModel
+
+        return FakeModel()
+    if settings.provider == "ollama":
+        from kestrel.models.openai_compat import OpenAICompatModel
+
+        return OpenAICompatModel(settings.model, base_url=settings.ollama_url, api_key="ollama")
+    if settings.provider == "anthropic":
+        from kestrel.models.anthropic import AnthropicModel
+
+        return AnthropicModel(settings.model)
+    if not settings.model:
+        raise ModelUnavailable("Set KESTREL_MODEL to the OpenAI model you want to use.")
+    from kestrel.models.openai_compat import OpenAICompatModel
+
+    return OpenAICompatModel(settings.model)

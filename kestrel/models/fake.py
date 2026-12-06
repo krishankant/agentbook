@@ -1,0 +1,83 @@
+"""A fake model: no network, no key, the same answer every time.
+
+Tests use it so they are fast, free and repeatable. It follows simple rules:
+a regular expression on the last user message picks either a fixed answer or
+a tool call; after a tool runs, it reports the tool's result.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from kestrel.models.base import ModelError
+from kestrel.types import Message, ModelResponse, ToolCall, ToolSpec, Usage
+
+DEFAULT_ANSWER = "I can help with orders, stock and returns."
+
+
+@dataclass(frozen=True)
+class Rule:
+    """If `pattern` matches the user's text, answer with `answer` or call `tool`.
+
+    Values in `args` written as "$1", "$2"... are replaced by the pattern's groups.
+    """
+
+    pattern: str
+    answer: str | None = None
+    tool: str | None = None
+    args: dict | None = None
+
+
+DEFAULT_RULES: list[Rule] = [
+    Rule(r"^\s*(hi|hello|hey)\b", answer="Hello! I'm Kestrel's support assistant. How can I help?"),
+]
+
+
+def _tokens(text: str) -> int:
+    return max(1, len(text) // 4)
+
+
+@dataclass
+class FakeModel:
+    rules: list[Rule] | None = None
+    script: list[ModelResponse] | None = None
+    name: str = "fake"
+    _calls: int = field(default=0, init=False)
+
+    def complete(self, system: str, messages: list[Message], tools: list[ToolSpec]) -> ModelResponse:
+        prompt = system + "".join(m.text for m in messages)
+        if self.script is not None:
+            if not self.script:
+                raise ModelError("script exhausted")
+            return self.script.pop(0)
+        last = messages[-1]
+        if last.tool_results:
+            text = "Here is what I found: " + "; ".join(r.content for r in last.tool_results)
+            return self._answer(text, prompt)
+        rules = DEFAULT_RULES if self.rules is None else self.rules
+        for rule in rules:
+            match = re.search(rule.pattern, last.text, re.IGNORECASE)
+            if not match:
+                continue
+            if rule.tool:
+                self._calls += 1
+                args = {k: _fill(v, match) for k, v in (rule.args or {}).items()}
+                call = ToolCall(f"call_{self._calls}", rule.tool, args)
+                return ModelResponse(
+                    Message(role="assistant", tool_calls=(call,)),
+                    "tool_use",
+                    Usage(_tokens(prompt), _tokens(str(args))),
+                )
+            return self._answer(rule.answer or "", prompt)
+        return self._answer(DEFAULT_ANSWER, prompt)
+
+    @staticmethod
+    def _answer(text: str, prompt: str) -> ModelResponse:
+        return ModelResponse(Message(role="assistant", text=text), "end_turn", Usage(_tokens(prompt), _tokens(text)))
+
+
+def _fill(value, match: re.Match):
+    if isinstance(value, str) and re.fullmatch(r"\$\d+", value):
+        return match.group(int(value[1:]))
+    return value
