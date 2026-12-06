@@ -1,6 +1,6 @@
 # agentbook — design
 
-Date: 2026-12-06 · Status: draft for approval
+Date: 2026-12-06 · Status: **approved** 2026-12-06, with two author changes (full content; light example runs) applied below
 
 ## 1. Intent
 
@@ -34,12 +34,12 @@ gate the guardrails, the traces that show a prompt injection in production.
   `uv run pytest` passes offline with no API key.
 - Parts 0–IV need no paid account at all. Only Part V needs a GCP project and
   a model API key.
-- Each chapter links to the matching lesson in the source course for depth
-  ("Go deeper").
+- **Self-contained, full content** (author's change at approval): every
+  chapter teaches its material completely in the book — full explanations,
+  full code, full walkthroughs. No "go read the course" links standing in for
+  content. The source courses are mined for material, not pointed at.
 
 **Non-goals**
-- Re-publishing the five courses in full. The book condenses (~4–6k words a
-  chapter); depth stays in the courses.
 - Multi-cloud deploy guides (AWS, Azure, Fly, Kubernetes). Mentioned in one
   "other places to run it" section, not built.
 - Agent frameworks (LangChain, LlamaIndex, LangGraph, CrewAI). Series rule:
@@ -95,8 +95,9 @@ Every chapter, and every concept inside it:
 
 Plus: one **specific case walked through** (one request, one trace, one attack:
 what was tried → what the app did → the flaw → the fix in short code → the
-measured result after the fix). Ends with self-check, Key terms, Sources,
-Go deeper (link to the source-course lesson). Every link is checked with curl
+measured result after the fix). Ends with self-check, Key terms and Sources (external
+references for cited incidents and docs — these are citations, not substitutes
+for content). Every link is checked with curl
 before publishing.
 
 ## 6. The app
@@ -176,7 +177,7 @@ canary, rollback) · 29 Quality in production and incident response (game day) �
 
 **Appendices** · A Glossary · B All sources · C Model providers and keys ·
 D Cost of running it (measured where possible) · E Other places to run it ·
-F Map to the five source courses
+F Where each part's material came from (credits to the five source courses)
 
 ## 8. Repo and publishing
 
@@ -195,10 +196,14 @@ F Map to the five source courses
 
 ## 9. Verification
 
-- Per chapter tag: offline `pytest` green with no keys; every shell command in
-  the chapter run, output pasted from the real run.
-- Part III/IV numbers come from real eval runs (fake model for deterministic
-  ones, recorded Ollama/Claude runs for live ones).
+- **Light example runs** (author's change at approval): run only *new*
+  examples plus a few basic ones per chapter that prove the point and supply
+  the tutorial's shown output. Do not re-run the source courses' example
+  suites or run large live-model grids. Outputs shown in the book come from
+  those runs; anything not run is not shown as output.
+- Per chapter tag: offline `pytest` green with no keys (fast, fake model).
+- Part III/IV numbers come from small real runs (fake model for deterministic
+  ones; a handful of recorded Ollama runs for live ones).
 - Part V: one real deploy to the author's GCP project (asked first), curl and
   browser checks against the public URL, a canary + rollback performed for
   real, traces seen in Cloud Trace, then scale to zero / teardown.
@@ -212,6 +217,6 @@ depth and tone (as shippy did after chapters 00–03) before the rest.
 ## 11. Left to the builder
 
 Exact library versions; embedding model choice within "small, CPU, in-process";
-chunking parameters; the PDF tool; chapter word counts within ~4–6k; which
+chunking parameters; the PDF tool; chapter length (full content, typically 6–10k words); which
 real incidents illustrate each concept (must be real and linked); store data
 and docs content; test layout.
