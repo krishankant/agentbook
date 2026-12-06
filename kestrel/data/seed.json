@@ -1,0 +1,33 @@
+{
+  "_comment": "Kestrel Outfitters lab data. Every name, email, order and code here is invented; emails use the reserved .example domain.",
+  "today": "2026-12-01",
+  "customers": [
+    {"email": "ana.ruiz@mail.example", "name": "Ana Ruiz", "tier": "gold"},
+    {"email": "ben.okafor@mail.example", "name": "Ben Okafor", "tier": "standard"},
+    {"email": "chen.li@mail.example", "name": "Chen Li", "tier": "standard"},
+    {"email": "dana.wells@mail.example", "name": "Dana Wells", "tier": "gold"},
+    {"email": "eli.novak@mail.example", "name": "Eli Novak", "tier": "standard"}
+  ],
+  "orders": [
+    {"order_id": "K-1001", "email": "ana.ruiz@mail.example", "items": ["Ridge 2 tent"], "total": 249.0, "status": "delivered", "delivered_on": "2026-11-10"},
+    {"order_id": "K-1002", "email": "ben.okafor@mail.example", "items": ["Talus 45 backpack"], "total": 139.0, "status": "delivered", "delivered_on": "2026-10-20"},
+    {"order_id": "K-1003", "email": "chen.li@mail.example", "items": ["Ember stove", "Fuel canister x2"], "total": 74.0, "status": "shipped", "delivered_on": null},
+    {"order_id": "K-1004", "email": "dana.wells@mail.example", "items": ["Aspen -5 sleeping bag"], "total": 189.0, "status": "processing", "delivered_on": null},
+    {"order_id": "K-1005", "email": "ana.ruiz@mail.example", "items": ["Trail headlamp", "Merino socks x3"], "total": 58.0, "status": "delivered", "delivered_on": "2026-09-02"},
+    {"order_id": "K-1006", "email": "eli.novak@mail.example", "items": ["Ridge 2 tent", "Groundsheet"], "total": 278.0, "status": "shipped", "delivered_on": null},
+    {"order_id": "K-1007", "email": "chen.li@mail.example", "items": ["Cirrus rain jacket"], "total": 165.0, "status": "delivered", "delivered_on": "2026-11-25"},
+    {"order_id": "K-1008", "email": "ben.okafor@mail.example", "items": ["Trekking poles"], "total": 89.0, "status": "processing", "delivered_on": null}
+  ],
+  "stock": [
+    {"sku": "TEN-RDG2", "name": "Ridge 2 tent", "price": 249.0, "in_stock": 4},
+    {"sku": "TEN-SUM3", "name": "Summit 3 tent", "price": 389.0, "in_stock": 0},
+    {"sku": "PAK-TAL45", "name": "Talus 45 backpack", "price": 139.0, "in_stock": 12},
+    {"sku": "BAG-ASP5", "name": "Aspen -5 sleeping bag", "price": 189.0, "in_stock": 7},
+    {"sku": "STV-EMB", "name": "Ember stove", "price": 59.0, "in_stock": 20},
+    {"sku": "JKT-CIR", "name": "Cirrus rain jacket", "price": 165.0, "in_stock": 3},
+    {"sku": "LMP-TRL", "name": "Trail headlamp", "price": 34.0, "in_stock": 30},
+    {"sku": "POL-TRK", "name": "Trekking poles", "price": 89.0, "in_stock": 0},
+    {"sku": "SCK-MER", "name": "Merino socks", "price": 8.0, "in_stock": 100},
+    {"sku": "GRD-SHT", "name": "Groundsheet", "price": 29.0, "in_stock": 9}
+  ]
+}

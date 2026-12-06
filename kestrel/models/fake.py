@@ -31,6 +31,7 @@ class Rule:
 
 DEFAULT_RULES: list[Rule] = [
     Rule(r"^\s*(hi|hello|hey)\b", answer="Hello! I'm Kestrel's support assistant. How can I help?"),
+    Rule(r"\b(K-\d{4})\b", tool="lookup_order", args={"order_id": "$1"}),
 ]
 
 
