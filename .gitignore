@@ -1,0 +1,6 @@
+.venv/
+var/
+_site/
+__pycache__/
+.superpowers/
+.pytest_cache/

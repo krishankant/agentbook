@@ -1,0 +1,26 @@
+[project]
+name = "kestrel"
+version = "0.1.0"
+description = "Kestrel Outfitters support agent — the app built in the book 'From API call to production'"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.17",
+    "openai>=3.65",
+]
+
+[project.scripts]
+kestrel = "kestrel.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kestrel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
