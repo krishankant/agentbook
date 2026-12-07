@@ -33,3 +33,12 @@ def test_index_fingerprint_mismatch_rebuilds(tmp_path):
     edited = [CHUNKS[0], Chunk("a#y", "a.md", "Y", "A > Y: stoves and fuel")]
     vectors2, rebuilt3 = load_or_build_index(tmp_path, edited, e)
     assert rebuilt3 and np.allclose(vectors2[1], e.embed([edited[1].text])[0])
+
+
+def test_corrupt_index_is_rebuilt(tmp_path):
+    e = HashEmbedder()
+    load_or_build_index(tmp_path, CHUNKS, e)
+    (tmp_path / "chunks.json").write_text('{"fingerprint": "abc", "chun')  # a save cut short
+    vectors, rebuilt = load_or_build_index(tmp_path, CHUNKS, e)
+    assert rebuilt and vectors.shape == (2, e.dims)
+    assert load_index(tmp_path)[2] == fingerprint(CHUNKS, e.name)
