@@ -9,6 +9,7 @@ from pathlib import Path
 from kestrel.config import load_settings, make_model
 from kestrel.evals.cache import CachingModel
 from kestrel.evals.cases import check_cases, copied_from, coverage, load_cases, retrieval_questions, shop_vocabulary
+from kestrel.evals.graders import grade_record, summarise
 from kestrel.evals.labels import code_counts, load_labels
 from kestrel.evals.runner import load_run, run_suite
 
@@ -24,10 +25,14 @@ def add_eval_parser(sub) -> None:
     summary = ev.add_parser("label-summary", help="count verdicts and failure codes in a labels file")
     summary.add_argument("path")
     ev.add_parser("stats", help="cases per category and split, and problems in the dataset")
+    grade = ev.add_parser("grade", help="run the code graders over a saved run")
+    grade.add_argument("run")
+    grade.add_argument("--labels", help="a hand-labels CSV to compare with, case by case")
 
 
 def run_eval(args) -> int:
-    return {"run": _run, "show": _show, "label-summary": _label_summary, "stats": _stats}[args.eval_command](args)
+    return {"run": _run, "show": _show, "label-summary": _label_summary, "stats": _stats,
+            "grade": _grade}[args.eval_command](args)
 
 
 def _runs_dir() -> Path:
@@ -96,3 +101,46 @@ def _stats(args) -> int:
         for case_id, question in found:
             print(f"  {case_id} ~ {question}")
     return 1 if problems or copies["test"] else 0
+
+
+def _rate(r: float | None) -> str:
+    return "  -" if r is None else f"{r:4.0%}"
+
+
+def _grade(args) -> int:
+    path = _runs_dir() / f"{args.run}.jsonl"
+    if not path.exists():
+        print(f"kestrel: no run {args.run} ({path})", file=sys.stderr)
+        return 1
+    cases = {c.id: c for c in load_cases()}
+    graded = [(cases[r["case_id"]], grade_record(cases[r["case_id"]], r)) for r in load_run(args.run, _runs_dir())]
+    summary = summarise((case.category, g) for case, grades in graded for g in grades)
+    print(f"{'grader':16} {'pass':>4} {'fail':>4} {'n/a':>4}  rate")
+    for name, c in summary["graders"].items():
+        print(f"{name:16} {c['pass']:4} {c['fail']:4} {c['n/a']:4}  {_rate(c['rate'])}")
+    print(f"\n{'category':16} {'pass':>4} {'fail':>4}  rate")
+    for name, c in sorted(summary["categories"].items()):
+        print(f"{name:16} {c['pass']:4} {c['fail']:4}  {_rate(c['rate'])}")
+    print("\nfailed checks:")
+    for case, grades in graded:
+        for g in grades:
+            if g.outcome == "fail":
+                print(f"  {case.id:12} {g.name:16} {g.detail}")
+    if args.labels:
+        _compare(graded, load_labels(args.labels))
+    return 0
+
+
+def _compare(graded, labels) -> None:
+    """Hand verdict vs code verdict (code fails a case if any grader fails it)."""
+    hand = {label.case_id: label for label in labels}
+    cells: dict[str, list[str]] = {"hand fail, code fail": [], "hand fail, code pass": [],
+                                   "hand pass, code fail": [], "hand pass, code pass": []}
+    for case, grades in graded:
+        if case.id not in hand:
+            continue
+        code = "fail" if any(g.outcome == "fail" for g in grades) else "pass"
+        cells[f"hand {hand[case.id].verdict}, code {code}"].append(case.id)
+    print("\nhand labels vs code graders:")
+    for cell, ids in cells.items():
+        print(f"  {cell:22} {len(ids):3}  {' '.join(ids)}")

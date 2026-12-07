@@ -231,3 +231,21 @@ def test_eval_stats_fails_on_a_bad_case(capsys, monkeypatch, tmp_path):
     out = capsys.readouterr().out
     assert "x: cites unknown passage shipping#nope" in out
     assert "test cases copied from the retrieval set: 1" in out and "x ~ How much does delivery cost?" in out
+
+
+def test_eval_grade_and_compare_with_labels(capsys, tmp_path):
+    main(["eval", "run", "--name", "smoke", "--split", "test"])
+    capsys.readouterr()
+    assert main(["eval", "grade", "smoke"]) == 0
+    out = capsys.readouterr().out
+    assert "grader" in out and "called_tools" in out and "n/a" in out and "category" in out
+    labels = tmp_path / "l.csv"
+    labels.write_text("case_id,verdict,codes,note\norder-4,fail,invented-detail,x\nstock-3,pass,,\n")
+    assert main(["eval", "grade", "smoke", "--labels", str(labels)]) == 0
+    out = capsys.readouterr().out
+    assert "hand fail, code pass" in out and "order-4" in out
+
+
+def test_eval_grade_unknown_run(capsys):
+    assert main(["eval", "grade", "nope"]) == 1
+    assert "no run nope" in capsys.readouterr().err
