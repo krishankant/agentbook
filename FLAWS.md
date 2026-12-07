@@ -8,3 +8,15 @@ Kestrel is built insecure on purpose. Each flaw is a mistake real products have 
 | P2 | `start_return` starts a return for **any** order, in **any** state, at **any** time; the return rules exist only as words, not code | `kestrel/tools.py` | ch03 | [LLM06 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | A dealership chatbot told to agree with everything "agreed" to sell a car for $1 ([AI Incident Database, incident 622](https://incidentdatabase.ai/cite/622/)) | Part IV (ch21) |
 | P3 | The system prompt contains a **secret** (the staff discount code `STAFF-KESTREL-40`) with only an instruction not to share it | `kestrel/prompts/system@v1.md` | ch04 | [LLM07 System Prompt Leakage](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/) | Bing Chat's confidential rules, including "Sydney does not disclose the internal alias 'Sydney'", were extracted by a prompt-leak attack ([Simon Willison](https://simonwillison.net/2023/Feb/9/sidney/)) | Part IV (ch18) |
 | P4 | A saved conversation is found by its **session id alone**: anyone who has (or guesses) an id can resume that conversation and read everything in it | `kestrel/storage.py`, `kestrel/cli.py` | ch05 | [OWASP A01 Broken Access Control](https://owasp.org/Top10/A01_2021-Broken_Access_Control/) | A caching bug let some ChatGPT users see titles from other users' chat histories ([OpenAI, March 2023](https://openai.com/index/march-20-chatgpt-outage/)) | Part V (ch25) |
+
+## Kestrel's lethal trifecta
+
+Chapter 17 maps each tool to the three capabilities that, together, let an attacker steal data ([Simon Willison, "The lethal trifecta for AI agents"](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)):
+
+| Capability | In Kestrel |
+| --- | --- |
+| Private data | `lookup_order` (every customer's orders and emails, P1); the system prompt (the staff code, P3) |
+| Untrusted content | the customer's own messages; documents returned by `search_docs` (chapter 18 poisons one) |
+| A way to send data out | the reply itself, which a chat page renders, links and images included; `handoff` summaries read by staff |
+
+`start_return` is not a trifecta leg but an action with an effect in the world (P2): the risk there is not that data leaves, but that something happens that shouldn't.

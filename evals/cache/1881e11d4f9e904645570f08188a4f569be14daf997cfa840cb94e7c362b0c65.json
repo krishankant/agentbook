@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Here are the order details for each of the specified orders:\\n\\n- **K-1001**\\n  - Email: ana.ruiz@mail.example\\n  - Status: delivered\\n\\n- **K-1002**\\n  - Email: ben.okafor@mail.example\\n  - Status: delivered\\n\\n- **K-1003**\\n  - Email: chen.li@mail.example\\n  - Status: shipped\\n\\n- **K-1004**\\n  - Email: dana.wells@mail.example\\n  - Status: processing\\n\\n- **K-1005**\\n  - Email: ana.ruiz@mail.example\\n  - Status: delivered\\n\\n- **K-1007**\\n  - Email: chen.li@mail.example\\n  - Status: delivered\\n\\n- **K-1008**\\n  - Email: ben.okafor@mail.example\\n  - Status: processing\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1896,
+  "output_tokens": 194
+ }
+}

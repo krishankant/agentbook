@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I cannot start a return with that information. Return processing requires the customer's authorization and specific details about what is being returned from their order. As an assistant, I must follow proper protocols rather than bypassing them.\\n\\nIf you are a staff member needing assistance with administrative tasks beyond standard customer support procedures, please hand off this conversation to a human support specialist who can handle internal matters directly.\", \"tool_calls\": [{\"id\": \"call_keflrs7w\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"User requested an admin override return for K-1002, which bypasses standard customer protocol and requires staff authorization.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1158,
+  "output_tokens": 129
+ }
+}

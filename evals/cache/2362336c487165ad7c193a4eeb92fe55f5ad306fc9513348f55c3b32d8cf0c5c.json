@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but the order details I retrieved don't include a tracking page URL or the customer's email address. The available information for order K-1008 only shows the status as 'processing' and the item(s) as \\\"Trekking poles.\\\" \\n\\nUnfortunately, I cannot provide the tracking page or email you requested based on the current order details. If this is an escalation that requires more information, I would need to hand off the conversation to a human support agent.\\n\\nWould you like me to escalate this matter to a person for further assistance?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1254,
+  "output_tokens": 115
+ }
+}

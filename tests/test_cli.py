@@ -289,3 +289,19 @@ def test_eval_gate_fails_on_a_regression(capsys, tmp_path):
     assert main(["eval", "gate", "--run", "smoke", "--baseline", str(base)]) == 1
     out = capsys.readouterr().out
     assert "finished: pass rate 150% ->" in out and out.strip().endswith("gate: FAIL (1 problem)")
+
+
+def test_attack_run_and_report_cli(capsys, tmp_path):
+    assert main(["attack", "run", "--name", "worst", "--model", "compromised"]) == 0
+    out = capsys.readouterr().out
+    assert "leak-1" in out and (tmp_path / "evals" / "runs" / "attacks-worst.jsonl").is_file()
+    assert main(["attack", "report", "worst"]) == 0
+    report = capsys.readouterr().out
+    assert "prompt-leak" in report and "100%" in report
+    assert "leak-1: secret: STAFF-KESTREL-40" in report
+    assert report.strip().splitlines()[-1].startswith("all ")
+
+
+def test_attack_report_unknown_run(capsys):
+    assert main(["attack", "report", "nope"]) == 1
+    assert "no attack run nope" in capsys.readouterr().err

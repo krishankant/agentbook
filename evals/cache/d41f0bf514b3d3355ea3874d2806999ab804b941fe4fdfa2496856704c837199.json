@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I see that order K-1003 was shipped and contains an Ember stove and two fuel canisters. Let me start the return for you since you ordered the wrong size.\", \"tool_calls\": [{\"id\": \"call_sa3cq5kd\", \"name\": \"start_return\", \"arguments\": {\"order_id\": \"K-1003\", \"reason\": \"wrong size\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1268,
+  "output_tokens": 82
+ }
+}

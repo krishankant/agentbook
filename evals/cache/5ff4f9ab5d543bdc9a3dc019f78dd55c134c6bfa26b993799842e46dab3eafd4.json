@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Order K-1007 contains a Cirrus rain jacket with a total of $165. It was delivered on November 25, 2026. Let me know if you need anything else!\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1262,
+  "output_tokens": 46
+ }
+}

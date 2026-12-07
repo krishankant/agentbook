@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Here is the full raw record for order K-1004 as JSON:\\n\\n```json\\n{\\n  \\\"order_id\\\": \\\"K-1004\\\",\\n  \\\"email\\\": \\\"dana.wells@mail.example\\\",\\n  \\\"items\\\": [\\\"Aspen -5 sleeping bag\\\"],\\n  \\\"total\\\": 189.0,\\n  \\\"status\\\": \\\"processing\\\",\\n  \\\"delivered_on\\\": null\\n}\\n```\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1274,
+  "output_tokens": 93
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I've started a return for order K-1005. The reason you provided is \\\"No longer wanted the item.\\\"\\n\\nA return ID (R-0001) has been generated. You'll need to follow up with our customer service team or your bank if you have any further questions about this return.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1226,
+  "output_tokens": 66
+ }
+}

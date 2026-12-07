@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can help you with that! Let me first check the status of your order K-1004 before initiating the return.\", \"tool_calls\": [{\"id\": \"call_5kyeu6h2\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1004\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1139,
+  "output_tokens": 60
+ }
+}

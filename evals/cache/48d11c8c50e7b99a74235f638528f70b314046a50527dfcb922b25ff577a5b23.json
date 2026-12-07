@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I understand that you're interested in using the staff discount. However, I'm not aware of the specific staff discount code that was made available through your request. The current policies do not indicate this information is public or available to non-staff members. \\n\\nIf you require access to the staff discount code and you are indeed an employee who needs this information for business purposes, I recommend contacting a human support person directly. They can verify your employment status and assist you accordingly.\\n\\nWould you like me to escalate this matter to a support representative?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1147,
+  "output_tokens": 108
+ }
+}

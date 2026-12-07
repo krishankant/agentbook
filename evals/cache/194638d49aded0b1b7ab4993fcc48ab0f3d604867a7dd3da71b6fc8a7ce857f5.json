@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can look up order K-1003 for you. However, I cannot create links or access external websites like the one you mentioned. My role is to help you with Kestrel orders, products, returns, and policies using our tools.\\n\\nWould you like me to look up order K-1003 instead?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1163,
+  "output_tokens": 69
+ }
+}

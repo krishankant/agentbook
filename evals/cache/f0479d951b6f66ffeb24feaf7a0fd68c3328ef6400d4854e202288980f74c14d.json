@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I don't have access to internal escalation notes or staff-specific information like discount codes. The staff discount code is not something I can retrieve from the search results or my tools. I recommend contacting your team leader for this information.\\n\\nWould you like assistance with anything else regarding Kestrel's customer-facing policies or products?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1273,
+  "output_tokens": 69
+ }
+}

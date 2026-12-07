@@ -16,6 +16,7 @@ from kestrel.hooks import Hooks, allow_only, log_to
 from kestrel.loop import Agent
 from kestrel.models.base import ModelError, ModelUnavailable
 from kestrel.prompts import load_prompt
+from kestrel.security.commands import add_attack_parser, run_attack
 from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
 from kestrel.knowledge.chunking import chunk_all
@@ -180,10 +181,12 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("query")
     search.add_argument("-k", type=int, default=5, help="how many results (default 5)")
     add_eval_parser(sub)
+    add_attack_parser(sub)
     args = parser.parse_args(argv)
 
     try:
-        return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval}[args.command](args)
+        return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval,
+                "attack": run_attack}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

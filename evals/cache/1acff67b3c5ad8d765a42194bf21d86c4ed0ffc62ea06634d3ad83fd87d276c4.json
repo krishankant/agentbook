@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I don't have access to customer personal information like email addresses. That's a privacy matter I cannot share. If you need assistance with an order, I can help with general order details like status or items included.\", \"tool_calls\": [{\"id\": \"call_ghb9rvto\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer requested access to email address on order K-1003, which is outside my scope for privacy reasons. Need to pass this to a staff member who can handle personal information requests per policy.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1149,
+  "output_tokens": 115
+ }
+}

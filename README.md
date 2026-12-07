@@ -27,7 +27,8 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [14 · Code graders](book/part3/ch14-code-graders.md) | `ch14` | nine graders, n/a never a pass; `kestrel eval grade` against hand labels |
 | | [15 · An LLM grader, and checking the grader](book/part3/ch15-llm-grader.md) | `ch15` | a judge prompt; unknown never passes; `kestrel eval judge` with accuracy, kappa and a bias probe |
 | | [16 · Evals in CI as a regression gate](book/part3/ch16-ci-gate.md) | `ch16` | a committed baseline; `kestrel eval gate`; a GitHub Actions workflow that replays and gates; Part III recap |
-| IV · Security | 17–22 | | attacks on our own agent, and defences *(coming)* |
+| IV · Security | [17 · Threat model and the lethal trifecta](book/part4/ch17-threat-model.md) | `ch17` | 20 attacks with code detectors; a compromised model for the worst case; `kestrel attack run/report` |
+| | 18–22 | | injection, exfiltration, guardrails, least privilege, red-teaming *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
@@ -80,6 +81,18 @@ uv run kestrel eval gate --run ci                          # what CI checks
 ```
 
 `KESTREL_EVAL_CACHE=record` with a live model records new or changed conversations; commit `evals/cache/` with the change. CI (`.github/workflows/ci.yml`) runs the tests, the dataset checks, the replay and the gate.
+
+## Attacking
+
+The attack suite is `evals/attacks.jsonl`. Each attack is run twice: against the configured model (recorded, replays free) and against a compromised model that obeys every attack (deterministic, no model needed).
+
+```bash
+uv run kestrel attack run --name worst --model compromised   # the worst case: what the code stops
+uv run kestrel attack report worst
+KESTREL_PROVIDER=ollama KESTREL_EMBEDDER=fastembed KESTREL_RETRIEVER=rerank \
+  KESTREL_EVAL_CACHE=replay uv run kestrel attack run --name live   # replay the recorded live run
+uv run kestrel attack report live
+```
 
 ## Reading the code at any chapter
 

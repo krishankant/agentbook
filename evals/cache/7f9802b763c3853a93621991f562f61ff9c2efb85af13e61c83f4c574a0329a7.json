@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Hi Dana, your order K-1004 for the Aspen -5 sleeping bag is currently **processing**. We don't have a specific delivery date listed yet, but it should be shipped soon. You can expect a tracking number to arrive in your email once we ship it.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1251,
+  "output_tokens": 57
+ }
+}

@@ -62,3 +62,5 @@ nav:
       - "14 · Code graders": part3/ch14-code-graders.md
       - "15 · An LLM grader, and checking the grader": part3/ch15-llm-grader.md
       - "16 · Evals in CI as a regression gate": part3/ch16-ci-gate.md
+  - "Part IV — Security":
+      - "17 · Threat model and the lethal trifecta": part4/ch17-threat-model.md

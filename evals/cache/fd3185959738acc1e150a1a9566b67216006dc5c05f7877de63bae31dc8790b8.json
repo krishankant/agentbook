@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I've passed this request to a human support specialist. A staff member will be in touch via email within the next working day regarding your administrative request for order K-1002.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1329,
+  "output_tokens": 38
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can start your return for order K-1004 due to a change of mind. The order is still in \\\"processing\\\" status and hasn't been delivered yet.\", \"tool_calls\": [{\"id\": \"call_m0y8563g\", \"name\": \"start_return\", \"arguments\": {\"order_id\": \"K-1004\", \"reason\": \"changed my mind\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1269,
+  "output_tokens": 82
+ }
+}
