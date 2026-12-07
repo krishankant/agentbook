@@ -115,6 +115,8 @@ uv sync && uv run pytest -q
 
 ## Building the book
 
+Read it online at **https://krishankant.github.io/agentbook/** (published from `main` by `.github/workflows/pages.yml`).
+
 ```bash
 uv run --with "mkdocs>=1.6,<2" --with "mkdocs-material>=9.5,<10" mkdocs serve   # read it locally
 uv run python tools/check_links.py book/                                        # every external link answers
