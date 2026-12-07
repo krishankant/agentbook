@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I don't have information about our payment options or installment plans. That isn't covered by our product guides or policies, so I can\\u2019t confirm it from what the shop says. I\\u2019d need to pass this to a person who might know more about our payment methods.\", \"tool_calls\": [{\"id\": \"call_rrxb0c7e\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer asks if installments are available for payment; shop policy info not available in docs.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1135,
+  "output_tokens": 98
+ }
+}

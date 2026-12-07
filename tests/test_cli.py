@@ -181,3 +181,31 @@ def test_cli_flags_uncited_answer(capsys, monkeypatch):
     _answer_with(monkeypatch, "Sure, return it any time.")
     main(["ask", "--verbose", "q"])
     assert "citations: none, although search_docs returned results" in capsys.readouterr().out
+
+
+def test_eval_run_show_and_replay(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("KESTREL_EVAL_CACHE", "record")
+    assert main(["eval", "run", "--name", "smoke", "--split", "test"]) == 0
+    out = capsys.readouterr().out
+    assert "order-4" in out and out.strip().splitlines()[-1].startswith("10 cases -> ")
+    assert list((tmp_path / "evals" / "cache").glob("*.json"))
+    assert main(["eval", "show", "smoke", "order-4"]) == 0
+    shown = capsys.readouterr().out
+    assert "customer> Where's K-1001?" in shown and "→ tool lookup_order" in shown
+    monkeypatch.setenv("KESTREL_EVAL_CACHE", "replay")  # every request was recorded: replays, no model
+    assert main(["eval", "run", "--name", "again", "--split", "test"]) == 0
+
+
+def test_eval_show_unknown_case(capsys):
+    main(["eval", "run", "--name", "smoke", "--split", "test"])
+    capsys.readouterr()
+    assert main(["eval", "show", "smoke", "nope"]) == 1
+    assert "no case nope in run smoke" in capsys.readouterr().err
+
+
+def test_eval_label_summary(capsys, tmp_path):
+    p = tmp_path / "l.csv"
+    p.write_text("case_id,verdict,codes,note\na,pass,,\nb,fail,no-search,x\nc,fail,no-search;guessed,y\n")
+    assert main(["eval", "label-summary", str(p)]) == 0
+    out = capsys.readouterr().out
+    assert "3 labelled: 1 pass, 2 fail" in out and "no-search" in out

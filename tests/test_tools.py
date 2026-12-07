@@ -122,3 +122,11 @@ def test_low_score_results_become_nothing_found():
     assert [x["id"] for x in out["results"]] == ["a"]
     out = json.loads(search_tool(r, min_score=5).fn(query="tent poles"))
     assert out == {"results": [], "note": "nothing found for 'tent poles'"}
+
+
+def test_search_gets_time_for_a_cold_start():
+    """The first search loads embedding and reranking models; the 5 s default timed it out (ch12 baseline)."""
+    from kestrel.knowledge.keyword import KeywordRetriever
+    from kestrel.tools import search_tool
+    assert search_tool(KeywordRetriever([])).timeout_s == 30.0
+    assert search_tool(KeywordRetriever([]), timeout_s=2.0).timeout_s == 2.0

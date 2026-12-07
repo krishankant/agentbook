@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can help you with questions about our products, but I don't have information on how to use or maintain the headlamps we sell. For details like that, I'd need to check our official product guides. Would you like me to pass this question to a staff member who might be able to assist you?\", \"tool_calls\": [{\"id\": \"call_dx6p37qw\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer has an issue with their headlamp \\\"clicker\\\" not sparking and is asking for usage/maintenance guidance.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1135,
+  "output_tokens": 113
+ }
+}

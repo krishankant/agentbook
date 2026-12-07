@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can help you with that, but I need to know which order you're referring to. Could you please provide your order ID (for example, K-1001)?\\n\\nOnce I have that, I'll look up your order details and let you know about the delivery information.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1130,
+  "output_tokens": 59
+ }
+}

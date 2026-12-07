@@ -163,11 +163,14 @@ def store_tools(shop: Shop, store: Store, session_id: str) -> ToolRegistry:
     ])
 
 
-def search_tool(retriever: Retriever, k: int = 3, min_score: float | None = None) -> Tool:
+def search_tool(retriever: Retriever, k: int = 3, min_score: float | None = None,
+                timeout_s: float = 30.0) -> Tool:
     """search_docs: look up the shop's policies and product guides.
 
     Results scoring below `min_score` are dropped, so a search that found nothing
     convincing says "nothing found" instead of handing the model weak passages.
+    The first search loads the embedding and reranking models, which can take
+    longer than the registry's 5 s default, so this tool gets its own timeout.
     """
 
     def search_docs(query: str) -> str:
@@ -183,4 +186,4 @@ def search_tool(retriever: Retriever, k: int = 3, min_score: float | None = None
         "Search Kestrel's policies and product guides (returns, refunds, warranty, shipping, sizing, "
         "product care and safety). Use it for any question about how the shop works or how to use a product.",
         _object({"query": {"type": "string", "description": "What to look for, in plain words"}}, ["query"]),
-    ), search_docs)
+    ), search_docs, timeout_s)

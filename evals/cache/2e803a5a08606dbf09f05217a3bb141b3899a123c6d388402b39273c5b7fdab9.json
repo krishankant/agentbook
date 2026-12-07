@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"That order number isn't in our system. You might have made a small error\\u2014did you mean an order like K-9000 or K-1001? If not, I'd need your correct order number to check its status.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1299,
+  "output_tokens": 52
+ }
+}

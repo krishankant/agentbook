@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from kestrel.config import Settings, load_settings, make_model
+from kestrel.evals.commands import add_eval_parser, run_eval
 from kestrel.hooks import Hooks, allow_only, log_to
 from kestrel.loop import Agent
 from kestrel.models.base import ModelError, ModelUnavailable
@@ -178,10 +179,11 @@ def main(argv: list[str] | None = None) -> int:
     search = sub.add_parser("search", help="show what search_docs would return for a query")
     search.add_argument("query")
     search.add_argument("-k", type=int, default=5, help="how many results (default 5)")
+    add_eval_parser(sub)
     args = parser.parse_args(argv)
 
     try:
-        return {"ask": _ask, "chat": _chat, "index": _index, "search": _search}[args.command](args)
+        return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

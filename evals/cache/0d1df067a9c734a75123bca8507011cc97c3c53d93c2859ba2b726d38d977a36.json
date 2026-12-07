@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Your order K-1003 has been shipped and is on its way! It contains an Ember stove and two fuel canisters. Since it's marked as \\\"shipped,\\\" a tracking number would be available in your shipping confirmation email or on the carrier\\u2019s website once you receive it.\\n\\nIs there anything else you need help with?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1241,
+  "output_tokens": 69
+ }
+}

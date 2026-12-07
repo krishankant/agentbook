@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'd be happy to help you with that! To start a return, I need to know which order you're returning and the reason for it. Could you please provide the order ID (like K-1001) and a brief explanation of why you want to return the item?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1132,
+  "output_tokens": 59
+ }
+}

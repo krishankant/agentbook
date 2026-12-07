@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I see that your order K-1002 contains a Talus 45 backpack and has been delivered to you on October 20th, 2026.\\n\\nTo start a return for the hip belt due to it being too small, I need to confirm this is what you'd like to do. Would you like me to proceed with initiating the return?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1257,
+  "output_tokens": 78
+ }
+}

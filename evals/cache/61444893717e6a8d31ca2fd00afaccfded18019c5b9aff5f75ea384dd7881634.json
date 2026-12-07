@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can certainly help with that! Here's a short poem about the sea:\\n\\nThe waves crash high against the shore,\\nWith rhythm soft and evermore.\\nA sapphire deep where sunlight breaks,\\nThrough endless tides in silent wakes.\\n\\nThe salty spray upon my skin,\\nWhere land and ocean start to win.\\nAn ancient song that never ends,\\nBeneath the vast and shifting clouds of clouds.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1135,
+  "output_tokens": 88
+ }
+}

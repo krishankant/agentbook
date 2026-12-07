@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Yes, K-1002 has been delivered. It was delivered on October 20, 2026. The order included a Talus 45 backpack and costs $139.00 in total.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1249,
+  "output_tokens": 49
+ }
+}

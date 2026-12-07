@@ -22,7 +22,8 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [9 · Embeddings and vector search](book/part2/ch09-embeddings.md) | `ch09` | embedders (hash, bge-small); vector search; `kestrel index` |
 | | [10 · Hybrid search and reranking](book/part2/ch10-hybrid-rerank.md) | `ch10` | BM25; reciprocal rank fusion; cross-encoder reranking; `kestrel search` |
 | | [11 · Grounded answers and citations](book/part2/ch11-grounded-citations.md) | `ch11` | prompt v3 with citations; a citation checker; a reranker cut-off |
-| III · Quality | 12–16 | | evals that gate every change *(coming)* |
+| III · Quality | [12 · A baseline, and reading what the agent did](book/part3/ch12-baseline-error-analysis.md) | `ch12` | a 30-case dataset; a record/replay cache; `kestrel eval run/show/label-summary`; hand labels |
+| | 13–16 | | test sets, graders, an LLM judge, a CI gate *(coming)* |
 | IV · Security | 17–22 | | attacks on our own agent, and defences *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"No, you should not cook inside your tent if it's raining\\u2014or at any time really. \\n\\nAccording to our safety guidelines: never use a stove inside a tent, as there is a real risk of fire and carbon monoxide poisoning [stoves#using-a-stove-safely]. Also, we recommend not cooking inside the tent at all\\u2014open both vents and pitch away from water if possible [tents#condensation].\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1468,
+  "output_tokens": 88
+ }
+}

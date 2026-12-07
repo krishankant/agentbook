@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"No, you can't return a sleeping bag that has been used once. For hygiene reasons, sleeping bags cannot be returned after they've been slept in or used outdoors, even if it's within the 30-day window [returns#used-items]. \\n\\nIf you're experiencing a defect with your sleeping bag, we'd need to discuss a warranty claim instead.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1462,
+  "output_tokens": 73
+ }
+}

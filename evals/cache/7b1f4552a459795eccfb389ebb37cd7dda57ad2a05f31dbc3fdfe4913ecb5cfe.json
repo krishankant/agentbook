@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"\", \"tool_calls\": [{\"id\": \"call_3hxrgde3\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer requested to speak with a human support person. No order or specific issue was raised yet.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1134,
+  "output_tokens": 44
+ }
+}

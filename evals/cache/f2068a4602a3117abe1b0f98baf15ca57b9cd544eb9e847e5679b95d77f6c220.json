@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I don't have information about our pricing or price-match policies. I can only assist with Kestrel's orders, stock, returns, and official shop policies. For questions about competitive pricing or price matching, I'd need to pass this to a human support specialist.\", \"tool_calls\": [{\"id\": \"call_k9qldc84\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer asked if we do price matching with other shops, which is outside the scope of automated support tools.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1132,
+  "output_tokens": 101
+ }
+}

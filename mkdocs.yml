@@ -56,3 +56,5 @@ nav:
       - "9 · Embeddings and vector search": part2/ch09-embeddings.md
       - "10 · Hybrid search and reranking": part2/ch10-hybrid-rerank.md
       - "11 · Grounded answers and citations": part2/ch11-grounded-citations.md
+  - "Part III — Quality":
+      - "12 · A baseline, and reading what the agent did": part3/ch12-baseline-error-analysis.md

@@ -46,3 +46,11 @@ def test_settings_retriever_choice():
     assert load_settings({"KESTREL_RETRIEVER": "BM25"}).retriever == "bm25"
     with pytest.raises(ValueError, match="KESTREL_RETRIEVER"):
         load_settings({"KESTREL_RETRIEVER": "magic"})
+
+
+def test_eval_settings():
+    s = load_settings({})
+    assert (s.eval_cache, s.evals_dir) == ("off", "evals")
+    assert load_settings({"KESTREL_EVAL_CACHE": "replay"}).eval_cache == "replay"
+    with pytest.raises(ValueError, match="KESTREL_EVAL_CACHE"):
+        load_settings({"KESTREL_EVAL_CACHE": "always"})
