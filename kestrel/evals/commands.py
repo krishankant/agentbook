@@ -10,6 +10,7 @@ from kestrel.config import load_settings, make_model
 from kestrel.evals.cache import CachingModel
 from kestrel.evals.cases import check_cases, copied_from, coverage, load_cases, retrieval_questions, shop_vocabulary
 from kestrel.evals.graders import grade_record, summarise
+from kestrel.evals.judge import agreement, judge_record
 from kestrel.evals.labels import code_counts, load_labels
 from kestrel.evals.runner import load_run, run_suite
 
@@ -28,11 +29,15 @@ def add_eval_parser(sub) -> None:
     grade = ev.add_parser("grade", help="run the code graders over a saved run")
     grade.add_argument("run")
     grade.add_argument("--labels", help="a hand-labels CSV to compare with, case by case")
+    judge = ev.add_parser("judge", help="ask an LLM grader for a verdict on every case in a saved run")
+    judge.add_argument("run")
+    judge.add_argument("--labels", help="a hand-labels CSV to measure agreement with")
+    judge.add_argument("--pad", action="store_true", help="bias probe: add friendly filler to every reply first")
 
 
 def run_eval(args) -> int:
     return {"run": _run, "show": _show, "label-summary": _label_summary, "stats": _stats,
-            "grade": _grade}[args.eval_command](args)
+            "grade": _grade, "judge": _judge}[args.eval_command](args)
 
 
 def _runs_dir() -> Path:
@@ -144,3 +149,39 @@ def _compare(graded, labels) -> None:
     print("\nhand labels vs code graders:")
     for cell, ids in cells.items():
         print(f"  {cell:22} {len(ids):3}  {' '.join(ids)}")
+
+
+def _judge(args) -> int:
+    path = _runs_dir() / f"{args.run}.jsonl"
+    if not path.exists():
+        print(f"kestrel: no run {args.run} ({path})", file=sys.stderr)
+        return 1
+    settings = load_settings()
+    model = CachingModel(make_model(settings), Path(settings.evals_dir) / "cache", settings.eval_cache)
+    cases = {c.id: c for c in load_cases()}
+    out_path = _runs_dir() / f"{args.run}.judge{'-padded' if args.pad else ''}.jsonl"
+    verdicts = {}
+    with out_path.open("w", encoding="utf-8") as out:
+        for record in load_run(args.run, _runs_dir()):
+            v = judge_record(model, cases[record["case_id"]], record, pad=args.pad)
+            verdicts[record["case_id"]] = v
+            out.write(json.dumps({"case_id": record["case_id"], "verdict": v.verdict, "reason": v.reason}) + "\n")
+            out.flush()
+            print(f"  {record['case_id']:12} {v.verdict:8} {v.reason[:90]}")
+    counts = {k: sum(1 for v in verdicts.values() if v.verdict == k) for k in ("pass", "fail", "unknown")}
+    print(f"judge: {counts['pass']} pass, {counts['fail']} fail, {counts['unknown']} unknown -> {out_path}")
+    if args.labels:
+        hand = {label.case_id: label for label in load_labels(args.labels)}
+        pairs = [(hand[cid].verdict, v.verdict) for cid, v in verdicts.items() if cid in hand]
+        a = agreement(pairs)
+        if a["n"] == 0:
+            print(f"agreement: no known verdicts ({a['unknown']} unknown)")
+            return 0
+        print(f"agreement over {a['n']} cases ({a['unknown']} unknown left out): "
+              f"accuracy {a['accuracy']:.0%}, kappa {a['kappa']:.2f}")
+        print("  hand/judge  " + "  ".join(f"{k} {n}" for k, n in a["confusion"].items()))
+        print("disagreements:")
+        for cid, v in verdicts.items():
+            if cid in hand and v.verdict in ("pass", "fail") and v.verdict != hand[cid].verdict:
+                print(f"  {cid:12} hand {hand[cid].verdict}, judge {v.verdict}: {v.reason[:120]}")
+    return 0

@@ -25,7 +25,8 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | III · Quality | [12 · A baseline, and reading what the agent did](book/part3/ch12-baseline-error-analysis.md) | `ch12` | a 30-case dataset; a record/replay cache; `kestrel eval run/show/label-summary`; hand labels |
 | | [13 · Test datasets](book/part3/ch13-test-datasets.md) | `ch13` | 48 cases from the error analysis; `kestrel eval stats`: coverage, validation, a leak check |
 | | [14 · Code graders](book/part3/ch14-code-graders.md) | `ch14` | nine graders, n/a never a pass; `kestrel eval grade` against hand labels |
-| | 15–16 | | an LLM judge, a CI gate *(coming)* |
+| | [15 · An LLM grader, and checking the grader](book/part3/ch15-llm-grader.md) | `ch15` | a judge prompt; unknown never passes; `kestrel eval judge` with accuracy, kappa and a bias probe |
+| | 16 | | evals in CI as a regression gate *(coming)* |
 | IV · Security | 17–22 | | attacks on our own agent, and defences *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 

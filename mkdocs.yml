@@ -60,3 +60,4 @@ nav:
       - "12 · A baseline, and reading what the agent did": part3/ch12-baseline-error-analysis.md
       - "13 · Test datasets": part3/ch13-test-datasets.md
       - "14 · Code graders": part3/ch14-code-graders.md
+      - "15 · An LLM grader, and checking the grader": part3/ch15-llm-grader.md
