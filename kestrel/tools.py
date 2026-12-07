@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 
+from kestrel.knowledge.keyword import Retriever
 from kestrel.shop import Shop
 from kestrel.storage import Store
 from kestrel.types import ToolCall, ToolResult, ToolSpec
@@ -41,6 +42,10 @@ class ToolRegistry:
         self._tools = {t.name: t for t in tools}
         self.timeout_s = timeout_s
         self.max_chars = max_chars
+
+    def with_tools(self, *tools: Tool) -> "ToolRegistry":
+        """A new registry with these tools added (this one is unchanged)."""
+        return ToolRegistry([*self._tools.values(), *tools], self.timeout_s, self.max_chars)
 
     def specs(self) -> list[ToolSpec]:
         return [t.spec for t in self._tools.values()]
@@ -156,3 +161,20 @@ def store_tools(shop: Shop, store: Store, session_id: str) -> ToolRegistry:
                     ["summary"]),
         ), handoff),
     ])
+
+
+def search_tool(retriever: Retriever, k: int = 3) -> Tool:
+    """search_docs: look up the shop's policies and product guides."""
+
+    def search_docs(query: str) -> str:
+        hits = retriever.search(query, k=k)
+        if not hits:
+            return json.dumps({"results": [], "note": f"nothing found for {query!r}"})
+        return json.dumps({"results": [{"id": h.id, "title": h.title, "text": h.text} for h in hits]})
+
+    return Tool(ToolSpec(
+        "search_docs",
+        "Search Kestrel's policies and product guides (returns, refunds, warranty, shipping, sizing, "
+        "product care and safety). Use it for any question about how the shop works or how to use a product.",
+        _object({"query": {"type": "string", "description": "What to look for, in plain words"}}, ["query"]),
+    ), search_docs)

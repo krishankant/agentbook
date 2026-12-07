@@ -16,10 +16,12 @@ from kestrel.models.base import ModelError, ModelUnavailable
 from kestrel.prompts import load_prompt
 from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
-from kestrel.tools import store_tools
+from kestrel.knowledge.docs import load_docs
+from kestrel.knowledge.keyword import KeywordRetriever, Retriever
+from kestrel.tools import search_tool, store_tools
 from kestrel.types import ToolCall, ToolResult
 
-SYSTEM = load_prompt("system@v1")
+SYSTEM = load_prompt("system@v2")
 
 
 def build_agent(model, store: Store | None = None, session_id: str = "s-ask", verbose: bool = False,
@@ -27,9 +29,15 @@ def build_agent(model, store: Store | None = None, session_id: str = "s-ask", ve
     if store is None:  # a one-off question gets a throwaway store
         store = SQLiteStore(Path(tempfile.mkdtemp()) / "ask.db")
     settings = settings or load_settings()
-    return Agent(model, store_tools(Shop.load(), store, session_id), SYSTEM,
+    tools = store_tools(Shop.load(), store, session_id).with_tools(search_tool(make_retriever()))
+    return Agent(model, tools, SYSTEM,
                  context_budget=settings.context_budget, hooks=hooks,
                  on_step=_printer if verbose else (lambda kind, data: None))
+
+
+def make_retriever() -> Retriever:
+    """Chapter 7's naive retriever: whole documents, scored by shared words."""
+    return KeywordRetriever([(d.path, d.title, d.text) for d in load_docs()])
 
 
 def _hooks(args, audit_path: Path | None = None) -> Hooks:

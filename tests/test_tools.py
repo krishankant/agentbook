@@ -88,3 +88,27 @@ def test_store_tools_behaviour(tmp_path):
     assert started["return_id"] == "R-0001"
     assert json.loads(tools.run(ToolCall("d", "handoff", {"summary": "wants a person"})).content)["handoff_id"] == "H-0001"
     assert store.add_return("K-1001", "x") == "R-0002"  # the tool's return was written to the store
+
+
+def test_search_tool_returns_results_json():
+    from kestrel.knowledge.keyword import KeywordRetriever
+    from kestrel.tools import search_tool
+    tool = search_tool(KeywordRetriever([("returns", "Returns", "Return within 30 days.")]))
+    assert tool.name == "search_docs"
+    out = json.loads(tool.fn(query="return days"))
+    assert out == {"results": [{"id": "returns", "title": "Returns", "text": "Return within 30 days."}]}
+
+
+def test_search_tool_reports_nothing_found():
+    from kestrel.knowledge.keyword import KeywordRetriever
+    from kestrel.tools import search_tool
+    out = json.loads(search_tool(KeywordRetriever([("a", "A", "tents")])).fn(query="bicycles"))
+    assert out == {"results": [], "note": "nothing found for 'bicycles'"}
+
+
+def test_registry_with_tools_adds_a_tool():
+    from kestrel.tools import ToolRegistry, search_tool
+    from kestrel.knowledge.keyword import KeywordRetriever
+    base = ToolRegistry([])
+    more = base.with_tools(search_tool(KeywordRetriever([])))
+    assert [s.name for s in more.specs()] == ["search_docs"] and base.specs() == []

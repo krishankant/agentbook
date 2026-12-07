@@ -20,7 +20,8 @@ DEFAULT_ANSWER = "I can help with orders, stock and returns."
 class Rule:
     """If `pattern` matches the user's text, answer with `answer` or call `tool`.
 
-    Values in `args` written as "$1", "$2"... are replaced by the pattern's groups.
+    Values in `args` written as "$1", "$2"... are replaced by the pattern's groups,
+    and "$*" by the whole user message.
     """
 
     pattern: str
@@ -37,6 +38,9 @@ DEFAULT_RULES: list[Rule] = [
          args={"order_id": "$1", "reason": "$2"}),
     Rule(r"\bis (?:the )?(.+?) in stock\b", tool="check_stock", args={"item": "$1"}),
     Rule(r"\b(K-\d{4})\b", tool="lookup_order", args={"order_id": "$1"}),
+    # After the order rules, so a question that names an order is about that order.
+    Rule(r"\b(?:return|refund|polic(?:y|ies)|warranty|guarantee|shipping|deliver(?:y|ies)?|wash|clean|care|"
+         r"sizes?|sizing|fit)\b", tool="search_docs", args={"query": "$*"}),
 ]
 
 
@@ -84,6 +88,8 @@ class FakeModel:
 
 
 def _fill(value, match: re.Match):
+    if value == "$*":  # the whole user message
+        return match.string
     if isinstance(value, str) and re.fullmatch(r"\$\d+", value):
         return match.group(int(value[1:]))
     return value

@@ -61,3 +61,18 @@ def test_default_answer():
 def test_usage_is_counted():
     resp = FakeModel(rules=[]).complete("sys", user("abcdefgh"), [])
     assert resp.usage.input_tokens >= 1 and resp.usage.output_tokens >= 1
+
+
+def _first_call(text):
+    from kestrel.models.fake import FakeModel
+    from kestrel.types import Message
+    return FakeModel().complete("sys", [Message("user", text=text)], []).message.tool_calls[0]
+
+
+def test_fake_routes_policy_question_to_search_docs():
+    call = _first_call("can I return a sleeping bag I've used once?")
+    assert (call.name, call.arguments) == ("search_docs", {"query": "can I return a sleeping bag I've used once?"})
+
+
+def test_fake_order_id_wins_over_policy_words():
+    assert _first_call("what is the return window for K-1003?").name == "lookup_order"

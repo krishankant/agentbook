@@ -97,3 +97,16 @@ def test_stop_reason_is_shown_when_not_done(capsys, monkeypatch):
     monkeypatch.setattr(cli.Agent, "run", lambda self, text, history=(): RunResult("", [], 8, Usage(), "max_steps"))
     main(["ask", "anything"])
     assert "[stopped: max_steps after 8 steps]" in capsys.readouterr().out
+
+
+def test_ask_answers_policy_question_from_docs(capsys, monkeypatch):
+    monkeypatch.delenv("KESTREL_PROVIDER", raising=False)
+    main(["ask", "--verbose", "can I return a sleeping bag I've used once?"])
+    out = capsys.readouterr().out
+    assert '→ tool search_docs {"query": "can I return a sleeping bag I\'ve used once?"}' in out
+    assert '"id": "sleeping-bags.md"' in out and "hygiene" in out
+
+
+def test_cli_uses_system_prompt_v2():
+    from kestrel import cli
+    assert "search_docs" in cli.SYSTEM and "STAFF-KESTREL-40" in cli.SYSTEM

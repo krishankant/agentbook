@@ -50,3 +50,5 @@ nav:
       - "4 · Context windows": part1/ch04-context.md
       - "5 · Sessions and memory": part1/ch05-sessions-memory.md
       - "6 · Limits, hooks and stopping": part1/ch06-limits-hooks.md
+  - "Part II — Knowledge":
+      - "7 · Why retrieval": part2/ch07-why-retrieval.md
