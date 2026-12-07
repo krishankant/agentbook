@@ -1,12 +1,14 @@
 from kestrel.loop import Agent
 from kestrel.models.fake import FakeModel
 from kestrel.shop import Shop
+from kestrel.storage import SQLiteStore
 from kestrel.tools import store_tools
 from kestrel.types import Message, ModelResponse, ToolCall, Usage
 
 
 def order_tool():
-    return store_tools(Shop.load())
+    import tempfile
+    return store_tools(Shop.load(), SQLiteStore(tempfile.mkdtemp() + "/k.db"), "s-test")
 
 
 def test_single_turn_answer():
@@ -44,10 +46,9 @@ def test_history_is_prepended():
 
 
 def test_loop_continues_after_bad_tool_call():
-    from kestrel.tools import store_tools
     bad = ModelResponse(Message("assistant", tool_calls=(ToolCall("c1", "nope", {}),)), "tool_use", Usage(1, 1))
     done = ModelResponse(Message("assistant", text="Sorry, let me try again."), "end_turn", Usage(1, 1))
-    result = Agent(FakeModel(script=[bad, done]), store_tools(Shop.load()), "sys").run("x")
+    result = Agent(FakeModel(script=[bad, done]), order_tool(), "sys").run("x")
     assert result.stopped == "done"
     errors = [r for m in result.messages for r in m.tool_results if r.is_error]
     assert errors and errors[0].content.startswith("unknown tool: nope")

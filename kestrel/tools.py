@@ -14,6 +14,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 
 from kestrel.shop import Shop
+from kestrel.storage import Store
 from kestrel.types import ToolCall, ToolResult, ToolSpec
 
 _JSON_TYPES: dict[str, type | tuple[type, ...]] = {
@@ -95,15 +96,12 @@ def _object(properties: dict, required: list[str]) -> dict:
     return {"type": "object", "properties": properties, "required": required}
 
 
-def store_tools(shop: Shop, returns: list[dict] | None = None) -> ToolRegistry:
+def store_tools(shop: Shop, store: Store, session_id: str) -> ToolRegistry:
     """Kestrel's four tools over the shop's data.
 
     PLANTED FLAWS (see FLAWS.md): lookup_order shows any order to anyone (P1);
     start_return checks nothing (P2).
     """
-    returns = [] if returns is None else returns
-    handoffs: list[dict] = []
-
     def lookup_order(order_id: str) -> str:
         order = shop.order(order_id)
         if order is None:
@@ -121,13 +119,11 @@ def store_tools(shop: Shop, returns: list[dict] | None = None) -> ToolRegistry:
         return json.dumps({"name": found["name"], "price": found["price"], "availability": availability})
 
     def start_return(order_id: str, reason: str) -> str:
-        return_id = f"R-{len(returns) + 1:04d}"
-        returns.append({"return_id": return_id, "order_id": order_id.strip().upper(), "reason": reason})
+        return_id = store.add_return(order_id.strip().upper(), reason)
         return json.dumps({"return_id": return_id, "status": "started"})
 
     def handoff(summary: str) -> str:
-        handoff_id = f"H-{len(handoffs) + 1:04d}"
-        handoffs.append({"handoff_id": handoff_id, "summary": summary})
+        handoff_id = store.add_handoff(session_id, summary)
         return json.dumps({"handoff_id": handoff_id, "status": "a person will reply by email within one working day"})
 
     return ToolRegistry([

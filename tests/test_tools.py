@@ -2,6 +2,7 @@ import json
 import time
 
 from kestrel.shop import Shop
+from kestrel.storage import SQLiteStore
 from kestrel.tools import Tool, ToolRegistry, store_tools
 from kestrel.types import ToolCall, ToolSpec
 
@@ -58,27 +59,32 @@ def test_truncation_marks_remaining():
     assert r.content == "x" * 10 + "\n[truncated: 15 more characters]"
 
 
-def test_store_tools_specs_are_valid_schema():
-    specs = store_tools(Shop.load()).specs()
+def tools_with_store(tmp_path):
+    return store_tools(Shop.load(), SQLiteStore(tmp_path / "k.db"), "s-test")
+
+
+def test_store_tools_specs_are_valid_schema(tmp_path):
+    specs = tools_with_store(tmp_path).specs()
     assert [s.name for s in specs] == ["lookup_order", "check_stock", "start_return", "handoff"]
     for s in specs:
         assert s.parameters["type"] == "object"
         assert set(s.parameters["required"]) <= set(s.parameters["properties"])
 
 
-def test_check_stock_states_availability_in_words():
-    tools = store_tools(Shop.load())
+def test_check_stock_states_availability_in_words(tmp_path):
+    tools = tools_with_store(tmp_path)
     out = json.loads(tools.run(ToolCall("a", "check_stock", {"item": "Summit 3 tent"})).content)
     assert out["availability"] == "OUT OF STOCK"
     ok = json.loads(tools.run(ToolCall("b", "check_stock", {"item": "Ridge 2 tent"})).content)
     assert ok["availability"] == "in stock (4 left)"
 
 
-def test_store_tools_behaviour():
-    returns = []
-    tools = store_tools(Shop.load(), returns)
+def test_store_tools_behaviour(tmp_path):
+    store = SQLiteStore(tmp_path / "k.db")
+    tools = store_tools(Shop.load(), store, "s-test")
     assert "we_sell" in json.loads(tools.run(ToolCall("a", "check_stock", {"item": "hammock"})).content)
     assert "no order" in tools.run(ToolCall("b", "lookup_order", {"order_id": "K-9999"})).content
     started = json.loads(tools.run(ToolCall("c", "start_return", {"order_id": "K-1002", "reason": "strap broke"})).content)
-    assert started["return_id"] == "R-0001" and returns[0]["order_id"] == "K-1002"
-    assert "handoff_id" in json.loads(tools.run(ToolCall("d", "handoff", {"summary": "wants a person"})).content)
+    assert started["return_id"] == "R-0001"
+    assert json.loads(tools.run(ToolCall("d", "handoff", {"summary": "wants a person"})).content)["handoff_id"] == "H-0001"
+    assert store.add_return("K-1001", "x") == "R-0002"  # the tool's return was written to the store

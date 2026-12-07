@@ -36,3 +36,47 @@ def test_verbose_prints_each_step(capsys, monkeypatch):
     out = capsys.readouterr().out
     assert '→ tool lookup_order {"order_id": "K-1003"}' in out
     assert "← " in out
+
+
+def _chat(monkeypatch, capsys, lines, *args):
+    inputs = iter(lines)
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    code = main(["chat", *args])
+    return code, capsys.readouterr()
+
+
+def test_chat_new_session_prints_id_and_saves(monkeypatch, capsys, tmp_path):
+    monkeypatch.delenv("KESTREL_PROVIDER", raising=False)
+    monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
+    code, out = _chat(monkeypatch, capsys, ["where is order K-1003?", "/quit"])
+    assert code == 0 and "session s-" in out.out and "shipped" in out.out
+
+
+def test_chat_resumes_session(monkeypatch, capsys, tmp_path):
+    from kestrel.storage import SQLiteStore
+    monkeypatch.delenv("KESTREL_PROVIDER", raising=False)
+    monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
+    _chat(monkeypatch, capsys, ["where is order K-1003?", "/quit"], "--session", "s-abc")
+    _chat(monkeypatch, capsys, ["hello", "/quit"], "--session", "s-abc")
+    texts = [m.text for m in SQLiteStore(tmp_path / "k.db").load_session("s-abc") if m.text]
+    assert texts[0] == "where is order K-1003?" and "hello" in texts
+
+
+def test_chat_corrupt_session_is_one_line(monkeypatch, capsys, tmp_path):
+    import sqlite3
+    from kestrel.storage import SQLiteStore
+    monkeypatch.delenv("KESTREL_PROVIDER", raising=False)
+    monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
+    SQLiteStore(tmp_path / "k.db")
+    with sqlite3.connect(tmp_path / "k.db") as db:
+        db.execute("insert into sessions values ('s-bad', '{oops', 'x')")
+    code, out = _chat(monkeypatch, capsys, ["hello", "/quit"], "--session", "s-bad")
+    assert code == 2 and "s-bad" in out.err and "Traceback" not in out.err
+    assert len(out.err.strip().splitlines()) == 1
+
+
+def test_ask_does_not_touch_the_database(monkeypatch, capsys, tmp_path):
+    monkeypatch.delenv("KESTREL_PROVIDER", raising=False)
+    monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
+    main(["ask", "hello"])
+    assert not (tmp_path / "k.db").exists()
