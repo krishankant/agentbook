@@ -61,3 +61,4 @@ nav:
       - "13 · Test datasets": part3/ch13-test-datasets.md
       - "14 · Code graders": part3/ch14-code-graders.md
       - "15 · An LLM grader, and checking the grader": part3/ch15-llm-grader.md
+      - "16 · Evals in CI as a regression gate": part3/ch16-ci-gate.md
