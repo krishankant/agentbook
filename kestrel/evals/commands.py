@@ -8,7 +8,7 @@ from pathlib import Path
 
 from kestrel.config import load_settings, make_model
 from kestrel.evals.cache import CachingModel
-from kestrel.evals.cases import load_cases
+from kestrel.evals.cases import check_cases, copied_from, coverage, load_cases, retrieval_questions, shop_vocabulary
 from kestrel.evals.labels import code_counts, load_labels
 from kestrel.evals.runner import load_run, run_suite
 
@@ -23,10 +23,11 @@ def add_eval_parser(sub) -> None:
     show.add_argument("case_id")
     summary = ev.add_parser("label-summary", help="count verdicts and failure codes in a labels file")
     summary.add_argument("path")
+    ev.add_parser("stats", help="cases per category and split, and problems in the dataset")
 
 
 def run_eval(args) -> int:
-    return {"run": _run, "show": _show, "label-summary": _label_summary}[args.eval_command](args)
+    return {"run": _run, "show": _show, "label-summary": _label_summary, "stats": _stats}[args.eval_command](args)
 
 
 def _runs_dir() -> Path:
@@ -75,3 +76,23 @@ def _label_summary(args) -> int:
     for code, n in code_counts(labels).most_common():
         print(f"  {n:3}  {code}")
     return 0
+
+
+def _stats(args) -> int:
+    cases = load_cases()
+    table = coverage(cases)
+    print(f"{'category':12} {'dev':>4} {'test':>5}")
+    for category, row in table.items():
+        print(f"{category:12} {row['dev']:4} {row['test']:5}")
+    print(f"{'total':12} {sum(r['dev'] for r in table.values()):4} {sum(r['test'] for r in table.values()):5}")
+    problems = check_cases(cases, *shop_vocabulary())
+    print("problems: " + ("none" if not problems else str(len(problems))))
+    for problem in problems:
+        print(f"  {problem}")
+    questions = retrieval_questions()
+    copies = {split: copied_from([c for c in cases if c.split == split], questions) for split in ("test", "dev")}
+    for split, found in copies.items():  # tuning on dev is allowed; the test split must not overlap
+        print(f"{split} cases copied from the retrieval set: " + (str(len(found)) if found else "none"))
+        for case_id, question in found:
+            print(f"  {case_id} ~ {question}")
+    return 1 if problems or copies["test"] else 0

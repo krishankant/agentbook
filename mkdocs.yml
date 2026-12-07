@@ -58,3 +58,4 @@ nav:
       - "11 · Grounded answers and citations": part2/ch11-grounded-citations.md
   - "Part III — Quality":
       - "12 · A baseline, and reading what the agent did": part3/ch12-baseline-error-analysis.md
+      - "13 · Test datasets": part3/ch13-test-datasets.md

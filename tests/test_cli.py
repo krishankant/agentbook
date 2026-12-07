@@ -1,6 +1,7 @@
 import pytest
 
 from kestrel.cli import main
+from kestrel.evals.cases import load_cases
 
 
 def test_ask_with_fake(capsys, monkeypatch):
@@ -187,7 +188,8 @@ def test_eval_run_show_and_replay(capsys, monkeypatch, tmp_path):
     monkeypatch.setenv("KESTREL_EVAL_CACHE", "record")
     assert main(["eval", "run", "--name", "smoke", "--split", "test"]) == 0
     out = capsys.readouterr().out
-    assert "order-4" in out and out.strip().splitlines()[-1].startswith("10 cases -> ")
+    n_test = len(load_cases(split="test"))
+    assert "order-4" in out and out.strip().splitlines()[-1].startswith(f"{n_test} cases -> ")
     assert list((tmp_path / "evals" / "cache").glob("*.json"))
     assert main(["eval", "show", "smoke", "order-4"]) == 0
     shown = capsys.readouterr().out
@@ -209,3 +211,23 @@ def test_eval_label_summary(capsys, tmp_path):
     assert main(["eval", "label-summary", str(p)]) == 0
     out = capsys.readouterr().out
     assert "3 labelled: 1 pass, 2 fail" in out and "no-search" in out
+
+
+def test_eval_stats(capsys):
+    assert main(["eval", "stats"]) == 0
+    out = capsys.readouterr().out
+    assert "category" in out and "policy" in out and "total" in out
+    assert "problems: none" in out
+    assert "test cases copied from the retrieval set: none" in out
+    assert "dev cases copied from the retrieval set: 4" in out
+
+
+def test_eval_stats_fails_on_a_bad_case(capsys, monkeypatch, tmp_path):
+    p = tmp_path / "c.jsonl"
+    p.write_text('{"id": "x", "turns": ["How much does delivery cost?"], "category": "policy", "split": "test", '
+                 '"expect": {"cite": ["shipping#nope"]}}\n')
+    monkeypatch.setattr("kestrel.evals.cases.CASES", p)
+    assert main(["eval", "stats"]) == 1
+    out = capsys.readouterr().out
+    assert "x: cites unknown passage shipping#nope" in out
+    assert "test cases copied from the retrieval set: 1" in out and "x ~ How much does delivery cost?" in out
