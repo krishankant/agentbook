@@ -30,7 +30,7 @@ def extract_links(markdown: str) -> list[str]:
         # an inline link's URL ends at its closing parenthesis
         if "](" in markdown[max(0, match.start() - 2) : match.start()]:
             url = url.split(")")[0]
-        if _SKIP_HOST.match(url):
+        if _SKIP_HOST.match(url) or "{" in url.split("/")[2]:  # reserved hosts; code templates like https://{host}
             continue
         if url not in seen:
             seen.append(url)

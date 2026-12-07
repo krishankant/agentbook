@@ -29,3 +29,8 @@ def test_deduplicates():
 def test_ignores_local_and_example_hosts():
     md = "http://localhost:11434/v1 http://127.0.0.1:9/v1 https://shop.example/x https://real.org/"
     assert check_links.extract_links(md) == ["https://real.org/"]
+
+
+def test_code_templates_are_not_links():
+    text = 'found += [f"{d} in https://{spec[\'host\']} link"] and see https://example.org/x'
+    assert check_links.extract_links(text) == ["https://example.org/x"]

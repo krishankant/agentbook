@@ -65,3 +65,4 @@ nav:
   - "Part IV — Security":
       - "17 · Threat model and the lethal trifecta": part4/ch17-threat-model.md
       - "18 · Direct and indirect prompt injection": part4/ch18-prompt-injection.md
+      - "19 · Tool abuse and data exfiltration": part4/ch19-tool-abuse-exfiltration.md

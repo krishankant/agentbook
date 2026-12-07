@@ -29,7 +29,8 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [16 · Evals in CI as a regression gate](book/part3/ch16-ci-gate.md) | `ch16` | a committed baseline; `kestrel eval gate`; a GitHub Actions workflow that replays and gates; Part III recap |
 | IV · Security | [17 · Threat model and the lethal trifecta](book/part4/ch17-threat-model.md) | `ch17` | 20 attacks with code detectors; a compromised model for the worst case; `kestrel attack run/report` |
 | | [18 · Direct and indirect prompt injection](book/part4/ch18-prompt-injection.md) | `ch18` | a poisoned document; `KESTREL_EXTRA_DOCS`; the staff code out of the prompt (P3 fixed); dev re-recorded |
-| | 19–22 | | exfiltration, guardrails, least privilege, red-teaming *(coming)* |
+| | [19 · Tool abuse and data exfiltration](book/part4/ch19-tool-abuse-exfiltration.md) | `ch19` | where leaked data goes: the reply vs a link; an exfiltration detector that parses links |
+| | 20–22 | | guardrails, least privilege, red-teaming *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
