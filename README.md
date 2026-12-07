@@ -31,7 +31,8 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [18 · Direct and indirect prompt injection](book/part4/ch18-prompt-injection.md) | `ch18` | a poisoned document; `KESTREL_EXTRA_DOCS`; the staff code out of the prompt (P3 fixed); dev re-recorded |
 | | [19 · Tool abuse and data exfiltration](book/part4/ch19-tool-abuse-exfiltration.md) | `ch19` | where leaked data goes: the reply vs a link; an exfiltration detector that parses links |
 | | [20 · Input and output guardrails](book/part4/ch20-guardrails.md) | `ch20` | an output guard (on by default) and a Llama Guard input guard (opt-in); `kestrel guard report`; catches vs false positives |
-| | 21–22 | | least privilege, red-teaming *(coming)* |
+| | [21 · Least privilege and human approval](book/part4/ch21-least-privilege.md) | `ch21` | `--customer`; tools act only for the signed-in customer (P1 fixed); return rules in code (P2 fixed); confirmation before a return |
+| | 22 | | a red-team suite in CI *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
@@ -43,8 +44,8 @@ You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if needed).
 ```bash
 uv sync
 uv run pytest -q                                   # offline, no API key
-uv run kestrel ask --verbose "where is order K-1003?"
-uv run kestrel chat                                # a saved conversation; /quit to leave
+uv run kestrel ask --verbose --customer chen.li@mail.example "where is order K-1003?"   # signed in as the order's owner
+uv run kestrel chat --customer ana.ruiz@mail.example   # a saved conversation; /quit to leave
 uv run kestrel search "how much does delivery cost?"   # what search_docs would return
 ```
 

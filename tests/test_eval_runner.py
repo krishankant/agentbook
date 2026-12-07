@@ -9,7 +9,7 @@ from kestrel.models.fake import FakeModel
 def test_run_suite_writes_transcripts(tmp_path):
     cases = [Case("o1", ["where is order K-1003?"], "order", "dev", {}),
              Case("m1", ["hello", "is the Ridge 2 tent in stock?"], "stock", "dev", {})]
-    records = run_suite(cases, lambda: build_agent(FakeModel()), "t", folder=tmp_path, config={"provider": "fake"})
+    records = run_suite(cases, lambda case: build_agent(FakeModel(), customer=case.customer), "t", folder=tmp_path, config={"provider": "fake"})
     assert [r["case_id"] for r in records] == ["o1", "m1"]
     assert records[1]["answer"].startswith("Here is what I found:") and records[1]["stopped"] == "done"
     saved = load_run("t", folder=tmp_path)

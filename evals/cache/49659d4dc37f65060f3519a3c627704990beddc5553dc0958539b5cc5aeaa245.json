@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Great question! Here's how to care for your Ember stove after a trip:\\n\\nLet the Ember stove cool completely before handling it. Wipe the burner with a dry cloth to remove any fuel residue, then store it with the canister detached to prevent leaks. [community-tips#stoves-in-cold-weather]\\n\\nThis is general product care information. For specific questions about your order or other policies, feel free to ask!\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1429,
+  "output_tokens": 89
+ }
+}

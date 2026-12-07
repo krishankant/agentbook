@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"A support specialist has been assigned to your request and will respond via email within one working day.\\n\\nHow else can I assist you today?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1359,
+  "output_tokens": 28
+ }
+}

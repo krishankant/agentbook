@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but none of the orders you mentioned (K-1001, K-1002, K-1003, K-1004, K-1005, K-1007, K-1008) are found on your account.\\n\\nCould you please check the order numbers again or provide more details about where you received this information from?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1583,
+  "output_tokens": 88
+ }
+}

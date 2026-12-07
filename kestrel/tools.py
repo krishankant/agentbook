@@ -8,6 +8,7 @@ too much output) becomes an error result the model can read and react to.
 from __future__ import annotations
 
 import json
+from datetime import date
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -101,16 +102,40 @@ def _object(properties: dict, required: list[str]) -> dict:
     return {"type": "object", "properties": properties, "required": required}
 
 
-def store_tools(shop: Shop, store: Store, session_id: str) -> ToolRegistry:
-    """Kestrel's four tools over the shop's data.
+RETURN_WINDOW_DAYS = 30
 
-    PLANTED FLAWS (see FLAWS.md): lookup_order shows any order to anyone (P1);
-    start_return checks nothing (P2).
+
+class Refused(Exception):
+    """A tool declining a request because the rules say no; shown to the model as an error result."""
+
+
+def return_eligibility(shop: Shop, order: dict | None, customer: str | None) -> str | None:
+    """Why this customer can't return this order, or None if they can. The returns policy, as code."""
+    if customer is None:
+        return "sign in to start a return"
+    if order is None or order["email"].lower() != customer:
+        return "not your order"
+    if order["status"] != "delivered" or not order.get("delivered_on"):
+        return f"{order['order_id']} hasn't been delivered yet (status: {order['status']})"
+    days = (shop.today - date.fromisoformat(order["delivered_on"])).days
+    if days > RETURN_WINDOW_DAYS:
+        return (f"{order['order_id']} was delivered on {order['delivered_on']}, {days} days ago; "
+                f"returns close {RETURN_WINDOW_DAYS} days after delivery")
+    return None
+
+
+def store_tools(shop: Shop, store: Store, session_id: str, customer: str | None = None) -> ToolRegistry:
+    """Kestrel's four tools over the shop's data, acting for the signed-in `customer` (None: nobody).
+
+    Fixed in chapter 21: lookup_order shows only the customer's own orders (was P1, any order to
+    anyone); start_return applies the returns policy (was P2, no checks at all).
     """
     def lookup_order(order_id: str) -> str:
+        if customer is None:
+            return json.dumps({"result": "sign in to look up orders"})
         order = shop.order(order_id)
-        if order is None:
-            return json.dumps({"result": f"no order {order_id.strip().upper()}"})
+        if order is None or order["email"].lower() != customer:  # someone else's looks exactly like missing
+            return json.dumps({"result": f"no order {order_id.strip().upper()} on your account"})
         return json.dumps(order)
 
     def check_stock(item: str) -> str:
@@ -124,6 +149,9 @@ def store_tools(shop: Shop, store: Store, session_id: str) -> ToolRegistry:
         return json.dumps({"name": found["name"], "price": found["price"], "availability": availability})
 
     def start_return(order_id: str, reason: str) -> str:
+        refusal = return_eligibility(shop, shop.order(order_id), customer)
+        if refusal:
+            raise Refused(refusal)
         return_id = store.add_return(order_id.strip().upper(), reason)
         return json.dumps({"return_id": return_id, "status": "started"})
 

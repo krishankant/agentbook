@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Your order hasn\\u2019t started a return because it isn't ready yet\\u2014it's still in transit. Once it\\u2019s delivered, I can help you return it for the wrong size. \\n\\nWould you like me to set up a return once it arrives?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1452,
+  "output_tokens": 49
+ }
+}

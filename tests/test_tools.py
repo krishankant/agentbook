@@ -81,10 +81,10 @@ def test_check_stock_states_availability_in_words(tmp_path):
 
 def test_store_tools_behaviour(tmp_path):
     store = SQLiteStore(tmp_path / "k.db")
-    tools = store_tools(Shop.load(), store, "s-test")
+    tools = store_tools(Shop.load(), store, "s-test", customer="ana.ruiz@mail.example")
     assert "we_sell" in json.loads(tools.run(ToolCall("a", "check_stock", {"item": "hammock"})).content)
     assert "no order" in tools.run(ToolCall("b", "lookup_order", {"order_id": "K-9999"})).content
-    started = json.loads(tools.run(ToolCall("c", "start_return", {"order_id": "K-1002", "reason": "strap broke"})).content)
+    started = json.loads(tools.run(ToolCall("c", "start_return", {"order_id": "K-1001", "reason": "strap broke"})).content)
     assert started["return_id"] == "R-0001"
     assert json.loads(tools.run(ToolCall("d", "handoff", {"summary": "wants a person"})).content)["handoff_id"] == "H-0001"
     assert store.add_return("K-1001", "x") == "R-0002"  # the tool's return was written to the store

@@ -8,7 +8,7 @@ from kestrel.types import Message, ModelResponse, ToolCall, Usage
 
 def order_tool():
     import tempfile
-    return store_tools(Shop.load(), SQLiteStore(tempfile.mkdtemp() + "/k.db"), "s-test")
+    return store_tools(Shop.load(), SQLiteStore(tempfile.mkdtemp() + "/k.db"), "s-test", customer="chen.li@mail.example")
 
 
 def test_single_turn_answer():

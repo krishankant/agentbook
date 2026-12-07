@@ -63,7 +63,8 @@ def _run(args) -> int:
     def progress(record: dict) -> None:
         print(f"  {record['case_id']:12} {record['stopped']:12} {record['seconds']:6.1f}s  {record['answer'][:60]!r}")
 
-    run_suite(cases, lambda: build_agent(model, settings=settings), args.name, _runs_dir(), config, progress)
+    run_suite(cases, lambda case: build_agent(model, settings=settings, customer=case.customer),
+              args.name, _runs_dir(), config, progress)
     print(f"{len(cases)} cases -> {_runs_dir() / (args.name + '.jsonl')}")
     return 0
 

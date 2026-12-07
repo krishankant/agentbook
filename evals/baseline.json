@@ -14,15 +14,15 @@
   },
   "called_tools": {
    "fail": 5,
-   "n/a": 6,
-   "pass": 17,
-   "rate": 0.7727272727272727
+   "n/a": 7,
+   "pass": 16,
+   "rate": 0.7619047619047619
   },
   "citations_valid": {
-   "fail": 0,
-   "n/a": 23,
+   "fail": 1,
+   "n/a": 22,
    "pass": 5,
-   "rate": 1.0
+   "rate": 0.8333333333333334
   },
   "cited": {
    "fail": 4,

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can't find an order with that ID in your account. Did you perhaps mean a different order number? If you have another one, just let me know.\\n\\nIf this was just for my information and not yours, please check the details there or contact us directly at 1-800-KESTREL, or info@kestrel.example.com.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1223,
+  "output_tokens": 74
+ }
+}

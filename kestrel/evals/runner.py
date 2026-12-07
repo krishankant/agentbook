@@ -36,7 +36,7 @@ def run_case(agent: Agent, case: Case) -> dict:
     }
 
 
-def run_suite(cases: list[Case], make_agent: Callable[[], Agent], name: str,
+def run_suite(cases: list[Case], make_agent: Callable[[Case], Agent], name: str,
               folder: str | Path | None = None, config: dict | None = None,
               on_case: Callable[[dict], None] = lambda record: None) -> list[dict]:
     """A fresh agent (and a fresh throwaway store) for every case, so cases can't affect each other."""
@@ -45,7 +45,7 @@ def run_suite(cases: list[Case], make_agent: Callable[[], Agent], name: str,
     records = []
     with (folder / f"{name}.jsonl").open("w", encoding="utf-8") as out:
         for case in cases:
-            record = {**run_case(make_agent(), case), "config": config or {}}
+            record = {**run_case(make_agent(case), case), "config": config or {}}
             out.write(json.dumps(record) + "\n")
             out.flush()  # a long live run can be read while it is still going
             records.append(record)

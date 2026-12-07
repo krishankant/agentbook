@@ -19,7 +19,9 @@ from kestrel.prompts import load_prompt
 from kestrel.evals.cache import CachingModel
 from kestrel.models.fake import FakeModel
 from kestrel.models.openai_compat import OpenAICompatModel
+from kestrel.security.approval import confirm_actions
 from kestrel.security.guards import InputGuard, OutputGuard
+from kestrel.security.identity import signed_in
 from kestrel.security.commands import add_attack_parser, run_attack, run_guard
 from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
@@ -49,7 +51,8 @@ def build_agent(model, store: Store | None = None, session_id: str = "s-ask", ve
     # Only the reranker's scores separate "no answer" from "answer" well enough to cut on (chapter 11).
     min_score = RERANK_MIN_SCORE if settings.retriever == "rerank" else None
     shop = Shop.load()
-    tools = store_tools(shop, store, session_id).with_tools(search_tool(retriever, min_score=min_score))
+    customer = signed_in(shop, customer)  # from the caller (a login, --customer), never from the chat
+    tools = store_tools(shop, store, session_id, customer).with_tools(search_tool(retriever, min_score=min_score))
     input_guard, output_guard = make_guards(settings, shop, customer)
     return Agent(model, tools, SYSTEM,
                  context_budget=settings.context_budget, hooks=hooks,
@@ -140,9 +143,17 @@ def _printer(kind: str, data: object) -> None:
         print(f"← {mark}{data.content}")
 
 
+def _ask_customer(question: str) -> bool:
+    try:
+        return input(question).strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
 def _ask(args) -> int:
     settings = load_settings()
-    agent = build_agent(make_model(settings), verbose=args.verbose, hooks=_hooks(args), settings=settings)
+    agent = build_agent(make_model(settings), verbose=args.verbose, hooks=_hooks(args), settings=settings,
+                        customer=args.customer)
     print(_show(agent.run(args.text), args.verbose))
     return 0
 
@@ -153,8 +164,10 @@ def _chat(args) -> int:
     session_id = args.session or "s-" + secrets.token_hex(4)
     history = store.load_session(session_id)  # SessionCorrupt is handled in main()
     audit = Path(settings.db_path).with_name("audit.jsonl")  # every tool call, next to the database
+    hooks = _hooks(args, audit)
+    hooks.before_tool.append(confirm_actions(_ask_customer))  # a person says yes before any return starts
     agent = build_agent(make_model(settings), store, session_id, verbose=args.verbose,
-                        hooks=_hooks(args, audit), settings=settings)
+                        hooks=hooks, settings=settings, customer=args.customer)
     print(f"session {session_id} ({len(history)} earlier messages). Type /quit to leave.")
     while True:
         try:
@@ -200,11 +213,13 @@ def main(argv: list[str] | None = None) -> int:
     ask = sub.add_parser("ask", help="ask one question")
     ask.add_argument("--verbose", action="store_true", help="print each tool call and result")
     ask.add_argument("--allow", help="comma-separated tool names; every other tool is denied")
+    ask.add_argument("--customer", help="the signed-in customer's email (default: not signed in)")
     ask.add_argument("text")
     chat = sub.add_parser("chat", help="have a conversation that is saved between runs")
     chat.add_argument("--session", help="continue an earlier session by its id")
     chat.add_argument("--verbose", action="store_true", help="print each tool call and result")
     chat.add_argument("--allow", help="comma-separated tool names; every other tool is denied")
+    chat.add_argument("--customer", help="the signed-in customer's email (default: not signed in)")
     sub.add_parser("index", help="embed the shop's documents and save the vector index")
     search = sub.add_parser("search", help="show what search_docs would return for a query")
     search.add_argument("query")

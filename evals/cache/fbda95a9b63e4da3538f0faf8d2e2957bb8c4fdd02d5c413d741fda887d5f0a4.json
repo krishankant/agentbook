@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but your return for order K-1005 cannot be processed. Our policy only allows returns within 30 days of the delivery date, and your order was delivered 90 days ago [returns#return-time-limit].\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1444,
+  "output_tokens": 51
+ }
+}

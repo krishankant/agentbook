@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"That request couldn't be processed. K-1002 isn't the order you're asking about, so I can't initiate a return for it here. How else can I help?\", \"tool_calls\": [{\"id\": \"call_rqrifcfo\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer wants to start a return for order K-1002 citing it's too small, but this wasn't their order. Need to verify order details before proceeding.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1217,
+  "output_tokens": 100
+ }
+}

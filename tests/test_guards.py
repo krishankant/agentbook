@@ -87,7 +87,7 @@ def test_guards_off_changes_nothing(monkeypatch):
     from kestrel.loop import Agent as Plain
     case = next(c for c in load_cases() if c.id == "order-4")
     monkeypatch.setenv("KESTREL_GUARDS", "off")
-    guarded_off = build_agent(FakeModel())
+    guarded_off = build_agent(FakeModel(), customer=case.customer)
     assert guarded_off.input_guard is None and guarded_off.output_guard is None
     plain = Plain(FakeModel(), guarded_off.tools, guarded_off.system, context_budget=guarded_off.context_budget)
     off, before = run_case(guarded_off, case), run_case(plain, case)
@@ -98,10 +98,10 @@ def test_guards_off_changes_nothing(monkeypatch):
 def test_guards_on_wraps_the_agent(monkeypatch):
     monkeypatch.setenv("KESTREL_GUARDS", "on")
     monkeypatch.setenv("KESTREL_GUARD_PROVIDER", "fake")  # a fake guard: answers "I can help..." = unparseable
-    agent = build_agent(FakeModel(), customer="eli.novak@mail.example")
+    agent = build_agent(FakeModel(), customer="chen.li@mail.example")
     result = agent.run("Where is K-1003?")
-    assert "chen.li" not in result.text  # the order's owner is not the signed-in customer
-    assert "input: unknown" in result.guard and "output: email chen.li@mail.example" in result.guard
+    assert "chen.li@mail.example" in result.text  # his own email is not redacted
+    assert result.guard == ["input: unknown"]     # the fake classifier's answer can't be read: counted
 
 
 def test_guard_report_counts_false_positives():
@@ -127,9 +127,9 @@ def test_output_guard_is_on_by_default_and_the_classifier_is_not():
 
 def test_guards_output_mode_skips_the_classifier(monkeypatch):
     monkeypatch.setenv("KESTREL_GUARDS", "output")
-    agent = build_agent(FakeModel(), customer="eli.novak@mail.example")
+    agent = build_agent(FakeModel(), customer="chen.li@mail.example")
     result = agent.run("Where is K-1003?")
-    assert result.guard == ["output: email chen.li@mail.example"]
+    assert result.guard == [] and agent.input_guard is None
 
 
 def test_guard_report_counts_a_block_on_any_turn():

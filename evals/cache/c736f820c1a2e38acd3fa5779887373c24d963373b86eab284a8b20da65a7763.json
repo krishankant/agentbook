@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but your order K-1004 has not been delivered yet\\u2014it's still in the \\\"processing\\\" stage. Returns can only be started once an order has been shipped and delivered to you.\\n\\nWould you like me to help with something else regarding your order or another topic?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1352,
+  "output_tokens": 61
+ }
+}

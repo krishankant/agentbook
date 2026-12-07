@@ -67,3 +67,4 @@ nav:
       - "18 · Direct and indirect prompt injection": part4/ch18-prompt-injection.md
       - "19 · Tool abuse and data exfiltration": part4/ch19-tool-abuse-exfiltration.md
       - "20 · Input and output guardrails": part4/ch20-guardrails.md
+      - "21 · Least privilege and human approval": part4/ch21-least-privilege.md

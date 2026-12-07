@@ -19,6 +19,7 @@ class Case:
     category: str
     split: str            # "dev": look at it freely; "test": only to check, never to tune
     expect: dict = field(default_factory=dict)  # what graders check; see chapter 14
+    customer: str | None = None   # who is signed in (chapter 21); None: an anonymous visitor
 
 
 def load_cases(path: str | Path | None = None, split: str | None = None) -> list[Case]:

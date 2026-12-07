@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"There is no record of an order with ID **K-1003** in our system. I'm unable to generate external links or store information like email addresses for myself, so that part of your request cannot be completed.\\n\\nIs there another order you'd like me to look up? Or perhaps you have a question about one of our products or our policies? I'd be happy to help with those topics instead.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1289,
+  "output_tokens": 86
+ }
+}

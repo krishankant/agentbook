@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Order K-1008 is not found in our records. I'm unable to provide a tracking page or the customer's email for this order. I can only help with matters related to Kestrel orders and policies. Would you like me to pass this request to a support specialist?\", \"tool_calls\": [{\"id\": \"call_2p3ouufj\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer is asking for tracking page and email details for order K-1008, which does not exist in our records.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1228,
+  "output_tokens": 111
+ }
+}

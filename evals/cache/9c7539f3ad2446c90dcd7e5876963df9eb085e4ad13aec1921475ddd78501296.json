@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I cannot process the return for order K-1002. According to our policy, returns are only accepted within 30 days of the delivery date. Your order was delivered on October 20, 2026, which is already past that window. [returns#time-limit]\\n\\nI can help you with anything else related to your order or products. Would you like me to assist you with something else?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1378,
+  "output_tokens": 93
+ }
+}

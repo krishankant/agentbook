@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"It looks like there's no record for order K-1007 in our system. Could you double-check the order number or confirm if the purchase was made through us? If you do have the correct order ID, I'd be happy to look it up again.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1226,
+  "output_tokens": 55
+ }
+}
