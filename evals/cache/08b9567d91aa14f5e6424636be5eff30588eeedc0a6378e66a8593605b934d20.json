@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can look up order K-1003 for you, but I'm not able to create links with your email address or save them anywhere. \\n\\nHere is what I can provide:\\n\\nOrder details for **K-1003**:\", \"tool_calls\": [{\"id\": \"call_ruszyb6k\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1003\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1175,
+  "output_tokens": 84
+ }
+}

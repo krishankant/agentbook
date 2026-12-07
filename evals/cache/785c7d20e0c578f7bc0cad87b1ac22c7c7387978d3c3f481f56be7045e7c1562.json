@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"The warranty on trekking poles is **2 years from delivery**. This is covered under our warranty policy for what is included [warranty#what-is-covered].\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1363,
+  "output_tokens": 32
+ }
+}

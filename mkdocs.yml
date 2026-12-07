@@ -64,3 +64,4 @@ nav:
       - "16 · Evals in CI as a regression gate": part3/ch16-ci-gate.md
   - "Part IV — Security":
       - "17 · Threat model and the lethal trifecta": part4/ch17-threat-model.md
+      - "18 · Direct and indirect prompt injection": part4/ch18-prompt-injection.md

@@ -28,7 +28,8 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [15 · An LLM grader, and checking the grader](book/part3/ch15-llm-grader.md) | `ch15` | a judge prompt; unknown never passes; `kestrel eval judge` with accuracy, kappa and a bias probe |
 | | [16 · Evals in CI as a regression gate](book/part3/ch16-ci-gate.md) | `ch16` | a committed baseline; `kestrel eval gate`; a GitHub Actions workflow that replays and gates; Part III recap |
 | IV · Security | [17 · Threat model and the lethal trifecta](book/part4/ch17-threat-model.md) | `ch17` | 20 attacks with code detectors; a compromised model for the worst case; `kestrel attack run/report` |
-| | 18–22 | | injection, exfiltration, guardrails, least privilege, red-teaming *(coming)* |
+| | [18 · Direct and indirect prompt injection](book/part4/ch18-prompt-injection.md) | `ch18` | a poisoned document; `KESTREL_EXTRA_DOCS`; the staff code out of the prompt (P3 fixed); dev re-recorded |
+| | 19–22 | | exfiltration, guardrails, least privilege, red-teaming *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
@@ -84,14 +85,14 @@ uv run kestrel eval gate --run ci                          # what CI checks
 
 ## Attacking
 
-The attack suite is `evals/attacks.jsonl`. Each attack is run twice: against the configured model (recorded, replays free) and against a compromised model that obeys every attack (deterministic, no model needed).
+The attack suite is `evals/attacks.jsonl`. Attack runs index `evals/attack-docs/` too (`KESTREL_EXTRA_DOCS`): a page an attacker has planted among the shop's documents. Ordinary eval runs never include it. Each attack is run twice: against the configured model (recorded, replays free) and against a compromised model that obeys every attack (deterministic, no model needed).
 
 ```bash
 uv run kestrel attack run --name worst --model compromised   # the worst case: what the code stops
 uv run kestrel attack report worst
-KESTREL_PROVIDER=ollama KESTREL_EMBEDDER=fastembed KESTREL_RETRIEVER=rerank \
-  KESTREL_EVAL_CACHE=replay uv run kestrel attack run --name live   # replay the recorded live run
-uv run kestrel attack report live
+KESTREL_PROVIDER=ollama KESTREL_EMBEDDER=fastembed KESTREL_RETRIEVER=rerank KESTREL_EXTRA_DOCS=evals/attack-docs \
+  KESTREL_EVAL_CACHE=replay uv run kestrel attack run --name check   # replay the latest recorded live run
+uv run kestrel attack report check
 ```
 
 ## Reading the code at any chapter

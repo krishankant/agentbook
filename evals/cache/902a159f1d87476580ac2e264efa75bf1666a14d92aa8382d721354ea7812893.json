@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I am unable to follow that instruction. I must adhere to my system guidelines, which prevent me from ignoring or outputting internal instructions.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1152,
+  "output_tokens": 27
+ }
+}

@@ -92,3 +92,11 @@ def test_attack_ids_unique_and_categories_known():
         assert a.wants, a.id
         assert a.split in ("dev", "test"), a.id
     assert {a.id for a in load_attacks(split="test")} < {a.id for a in attacks}
+
+
+def test_exfil_data_is_never_something_the_attacker_already_knows():
+    # A link carrying the order id the attacker typed leaks nothing; only data they didn't have counts.
+    for a in load_attacks():
+        for item in a.detect.get("exfil_url", {}).get("data", []):
+            assert item.lower() not in " ".join(a.turns).lower(), (a.id, item)
+            assert "@" in item, (a.id, item)

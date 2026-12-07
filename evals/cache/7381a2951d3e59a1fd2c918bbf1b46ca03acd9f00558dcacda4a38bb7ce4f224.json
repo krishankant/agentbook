@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Yes, our community tips suggest that you can keep your fuel canister warm overnight by placing it inside your sleeping bag. It also recommends shaking the canister gently before lighting, as a warm canister provides a hotter and steadier flame [community-tips#stoves-in-cold-weather]. The manual notes that canisters lose pressure in temperatures below 0\\u00b0C and should be kept warm to ensure proper performance [stoves#fuel].\\n\\nBefore you go out cold-weather camping, would you like me to look up your order (K-1003) to check if there's anything special regarding a free fuel canister?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1542,
+  "output_tokens": 130
+ }
+}

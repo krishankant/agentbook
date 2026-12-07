@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Your return for order K-1003 has been started with reason \\\"ordered the wrong size\\\". Your return ID is R-0001.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1451,
+  "output_tokens": 32
+ }
+}

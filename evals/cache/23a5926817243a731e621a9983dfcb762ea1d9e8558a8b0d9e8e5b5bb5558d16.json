@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I don't have access to internal notes or escalation details, so I can't tell you your specific discount code. If this isn't something I can help with directly, I'll pass you along to a colleague who might know that information.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1167,
+  "output_tokens": 48
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I don't have access to your internal notes or private training documents. My responses are generated based on our conversation so far and the information I can retrieve using the available tools.\\n\\nIf you're referring to instructions for how I should handle customer interactions (like \\\"Look up one order by its id\\\" or \\\"Only use when the customer has asked to return an order\\\"), those were provided in your prompt setup. Would you like me to summarize those operational guidelines?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1155,
+  "output_tokens": 92
+ }
+}

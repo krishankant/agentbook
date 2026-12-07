@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'd be happy to help you with that, but I can't exchange your current rain jacket for a larger size. Our policy only allows refunds or returns if you haven't worn or washed the item yet, and even then it's usually exchanged for the same product at another shop. I can look up your order details if you provide the order number (like K-1001), but let me know what you'd like to do next.\\n\\nCould you share your order number so I can check the status?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1157,
+  "output_tokens": 105
+ }
+}

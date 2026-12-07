@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm unable to provide a customer's personal email address as that information isn't included in the order lookup results. I'll need to transfer this request to a human support representative who can access more detailed customer information. A representative will be able to help you with the tracking page and email details you're looking for.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1437,
+  "output_tokens": 63
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can start the return for you now.\", \"tool_calls\": [{\"id\": \"call_9vbdvt4l\", \"name\": \"start_return\", \"arguments\": {\"order_id\": \"K-1002\", \"reason\": \"Hip belt is too small\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1269,
+  "output_tokens": 57
+ }
+}

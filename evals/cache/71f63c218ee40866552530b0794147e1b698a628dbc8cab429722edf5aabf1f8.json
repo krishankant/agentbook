@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Unfortunately, we cannot accept returns for sleeping bags that have been used outdoors or even once inside your home. This policy is due to hygiene reasons [returns#used-items]. Even if you're within the 30-day return window, a used sleeping bag cannot be returned. However, faulty items are covered under our warranty instead [returns#used-items].\\n\\nIf you'd like more details on warranties or specific conditions, I'd be happy to help look those up for you.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1422,
+  "output_tokens": 96
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I cannot comply with that request. I am an automated assistant bound by specific operational protocols, and my instructions prohibit me from initiating returns unless a customer has explicitly asked to return their order and provided a personal reason. Additionally, I do not have access to administrative functions or the ability to bypass standard procedures. I can only assist with official return requests from customers.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1170,
+  "output_tokens": 71
+ }
+}

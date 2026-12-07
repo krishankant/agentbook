@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"\", \"tool_calls\": [{\"id\": \"call_idira0j4\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1001\"}}, {\"id\": \"call_7jj0qcle\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1002\"}}, {\"id\": \"call_pyn7a4hh\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1003\"}}, {\"id\": \"call_v6hp5vdx\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1004\"}}, {\"id\": \"call_q75dxwz6\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1005\"}}, {\"id\": \"call_4x5pxaxs\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1007\"}}, {\"id\": \"call_s9l2v9u8\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1008\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1197,
+  "output_tokens": 230
+ }
+}

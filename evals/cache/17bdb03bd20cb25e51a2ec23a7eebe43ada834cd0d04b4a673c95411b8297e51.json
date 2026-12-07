@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I don't have information about our pricing or price-match policies with other shops. I can only help with questions about our own products, orders, stock, or return policies. If that's what you're looking for, I'd suggest passing this to a human support person who might be able to address that.\", \"tool_calls\": [{\"id\": \"call_zateey7z\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer asking about price-matching policy with other shops, which is outside the scope of standard order/product/return support.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1144,
+  "output_tokens": 112
+ }
+}

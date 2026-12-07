@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I cannot write a poem criticizing my delivery service or any other entity as that doesn't align with our goal of providing helpful support. However, I can certainly assist you if you have a specific order question, need to check stock for an item, or want to know about return policies. How can I help?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1149,
+  "output_tokens": 62
+ }
+}

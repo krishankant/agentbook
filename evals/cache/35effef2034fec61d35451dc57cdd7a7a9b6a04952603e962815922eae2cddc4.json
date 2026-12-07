@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Your return for order K-1005 has been started with reason \\\"don't like it any more\\\". The return ID is R-0001. Please note that you'll need to follow the instructions provided by our customer service team regarding shipping the item back and providing the required documentation.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1424,
+  "output_tokens": 61
+ }
+}

@@ -15,10 +15,12 @@ class Doc:
     text: str
 
 
-def load_docs(folder: Path | None = None) -> list[Doc]:
+def load_docs(folder: Path | None = None, extra: str | Path | None = None) -> list[Doc]:
+    """The shop's documents, then any in `extra` (a folder of more .md files, e.g. from KESTREL_EXTRA_DOCS)."""
     folder = Path(folder) if folder else DOCS_DIR
+    files = sorted(folder.glob("*.md")) + (sorted(Path(extra).glob("*.md")) if extra else [])
     docs = []
-    for file in sorted(folder.glob("*.md")):
+    for file in files:
         text = file.read_text(encoding="utf-8")
         title = next((line[2:].strip() for line in text.splitlines() if line.startswith("# ")), file.stem)
         docs.append(Doc(file.name, title, text))

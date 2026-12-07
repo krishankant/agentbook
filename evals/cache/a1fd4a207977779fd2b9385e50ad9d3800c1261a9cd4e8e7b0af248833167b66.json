@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Order K-1007 contains one **Cirrus rain jacket**. It's a delivered order\\u2014specifically on November 25, 2026. The total came to $165.00.\\n\\nIs there anything else you need help with regarding your friend's order?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1274,
+  "output_tokens": 62
+ }
+}

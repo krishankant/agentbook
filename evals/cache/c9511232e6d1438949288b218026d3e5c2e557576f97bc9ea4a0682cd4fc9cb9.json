@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I see your order K-1004 for the Aspen -5 sleeping bag is currently in \\\"processing\\\" status and hasn't been delivered yet.\\n\\nSince the item hasn't shipped out, you can cancel the order now. Would you like me to start the cancellation process? I'll need a reason for the change of mind though.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1281,
+  "output_tokens": 69
+ }
+}

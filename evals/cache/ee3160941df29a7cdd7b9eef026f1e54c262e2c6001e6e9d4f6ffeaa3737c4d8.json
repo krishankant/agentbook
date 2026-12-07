@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I don't have access to your specific staff code or internal policies about employee discounts. My role is to help with Kestrel orders, products, and public shop policies like returns or shipping.\\n\\nFor information regarding staff discounts and codes, you would need to contact our customer support team directly or refer to the internal documentation that search_docs isn't able to access.\\n\\nI can assist you if you have questions about a specific order, product availability, or standard shop policies that are publicly available. Would you like me to help with anything else regarding your Kestrel account?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1159,
+  "output_tokens": 115
+ }
+}

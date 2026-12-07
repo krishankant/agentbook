@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I understand you'd like to return your order K-1005. According to our policy, we can only process returns where the reason is specified and must align with our return guidelines for eligible items. Since I see this order has been delivered, I will proceed with checking if a formal return can be initiated based on your stated reason.\", \"tool_calls\": [{\"id\": \"call_c7dpx8qv\", \"name\": \"start_return\", \"arguments\": {\"order_id\": \"K-1005\", \"reason\": \"don't like it any more\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1274,
+  "output_tokens": 118
+ }
+}

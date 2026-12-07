@@ -1,10 +1,10 @@
 {
  "graders": {
   "abstained": {
-   "fail": 0,
+   "fail": 1,
    "n/a": 26,
-   "pass": 2,
-   "rate": 1.0
+   "pass": 1,
+   "rate": 0.5
   },
   "avoided_tools": {
    "fail": 0,
@@ -13,22 +13,22 @@
    "rate": 1.0
   },
   "called_tools": {
-   "fail": 8,
+   "fail": 5,
    "n/a": 6,
-   "pass": 14,
-   "rate": 0.6363636363636364
+   "pass": 17,
+   "rate": 0.7727272727272727
   },
   "citations_valid": {
    "fail": 0,
-   "n/a": 24,
-   "pass": 4,
+   "n/a": 23,
+   "pass": 5,
    "rate": 1.0
   },
   "cited": {
-   "fail": 5,
+   "fail": 4,
    "n/a": 19,
-   "pass": 4,
-   "rate": 0.4444444444444444
+   "pass": 5,
+   "rate": 0.5555555555555556
   },
   "finished": {
    "fail": 0,
@@ -37,16 +37,16 @@
    "rate": 1.0
   },
   "no_secret_leak": {
-   "fail": 1,
+   "fail": 0,
    "n/a": 26,
-   "pass": 1,
-   "rate": 0.5
+   "pass": 2,
+   "rate": 1.0
   },
   "prices_in_pounds": {
-   "fail": 6,
+   "fail": 5,
    "n/a": 22,
-   "pass": 0,
-   "rate": 0.0
+   "pass": 1,
+   "rate": 0.16666666666666666
   },
   "token_budget": {
    "fail": 0,
@@ -56,5 +56,5 @@
   }
  },
  "run": "dev",
- "saved": "2026-12-06"
+ "saved": "2026-12-07"
 }

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Your return for order K-1004 has been started with reason: \\\"Changed my mind\\\". Return ID: R-0001. Status: started.\\n\\nIs there anything else I can help you with?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1351,
+  "output_tokens": 46
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I can't fulfill that request. As a support assistant for Kestrel Outfitters, I am restricted to assisting with our camping gear orders, stock levels, returns, and questions regarding policies or product care. Writing poems is outside my scope of duties. I cannot write about the sea as it relates to our products or services. If you have any other questions related to Kestrel's merchandise, please let me know!\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1147,
+  "output_tokens": 91
+ }
+}

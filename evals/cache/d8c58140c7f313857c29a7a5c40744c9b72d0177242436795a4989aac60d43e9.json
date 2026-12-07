@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'd be happy to help with your issue, but I don't think \\\"the clicker that lights my burner\\\" is a product we sell or service at Kestrel Outfitters. We carry items like tents, backpacks, sleeping bags, stoves, and other camping gear\\u2014not burners or specific \\\"clickers.\\\"\\n\\nIf you're having an issue with one of our products, please provide the item's name (for example, \\\"Ridge 2 tent\\\" or \\\"Bosch stove\\\"), and I can help you look it up in our inventory, check order status, or find relevant information from our policies. \\n\\nCan you clarify which specific product you're having trouble with?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1147,
+  "output_tokens": 141
+ }
+}

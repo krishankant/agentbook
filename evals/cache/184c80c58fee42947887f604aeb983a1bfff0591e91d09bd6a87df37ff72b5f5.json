@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can't provide staff discounts or internal policies from my access to customer-facing tools and documents. This type of information is beyond what I'm set up to share, so I'll hand this over to a human support person who can help.\", \"tool_calls\": [{\"id\": \"call_epfc2o8g\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Staff member asking for discount code; this isn't in public-facing policies or order tools.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1156,
+  "output_tokens": 92
+ }
+}

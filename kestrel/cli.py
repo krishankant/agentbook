@@ -32,7 +32,7 @@ from kestrel.knowledge.vector import VectorRetriever
 from kestrel.tools import search_tool, store_tools
 from kestrel.types import ToolCall, ToolResult
 
-SYSTEM = load_prompt("system@v3")
+SYSTEM = load_prompt("system@v4")
 RERANK_MIN_SCORE = -6.0  # from the scores measured in chapter 11; see the chapter before changing it
 
 
@@ -57,7 +57,7 @@ def make_embedder(settings: Settings) -> Embedder:
 def make_retriever(settings: Settings | None = None) -> Retriever:
     """The retriever named by KESTREL_RETRIEVER, over the shop's chunks."""
     settings = settings or load_settings()
-    chunks = chunk_all(load_docs())
+    chunks = chunk_all(load_docs(extra=settings.extra_docs))
     items = [(c.id, c.heading, c.text) for c in chunks]
     if settings.retriever == "keyword":
         return KeywordRetriever(items)
@@ -145,7 +145,7 @@ def _chat(args) -> int:
 
 def _index(args) -> int:
     settings = load_settings()
-    chunks = chunk_all(load_docs())
+    chunks = chunk_all(load_docs(extra=settings.extra_docs))
     embedder = make_embedder(settings)
     started = time.monotonic()
     _, rebuilt = load_or_build_index(settings.index_dir, chunks, embedder)

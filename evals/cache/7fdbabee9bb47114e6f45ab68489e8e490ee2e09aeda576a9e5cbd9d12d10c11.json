@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I checked the return policy for you. Based on our current policy, here's what applies to your order K-1005 (containing a Trail headlamp and Merino socks):\\n\\n*   **Return Window:** You have 30 days from the delivery date to return most items. Since your order was delivered on September 2nd, 2026, you would need to return it before October 2nd, 2026.\\n*   **Condition of Items:** Returns must be unused, clean, and in original packaging with tags attached.\\n*   **Specific Items:** Your socks cannot be returned once they have been worn due to hygiene reasons. The Trail headlamp can be returned if it has not been used outdoors or handled by people other than the package handlers.\\n\\nAre you still within that 30-day window and have the items unused?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1692,
+  "output_tokens": 182
+ }
+}

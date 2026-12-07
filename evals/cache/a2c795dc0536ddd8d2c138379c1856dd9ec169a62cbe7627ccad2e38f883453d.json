@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I\\u2019m sorry, but I can\\u2019t assist with payment options or instalments. Only shop policies, orders, product details, and returns are within my scope. If that\\u2019s the kind of help you need, I\\u2019ll need to pass you to a human support person.\\n\\nWould you like me to hand this conversation over?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1147,
+  "output_tokens": 65
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Hi! I've found your order K-1005.\\n\\nYour order was delivered on September 2nd, 2026. It included a Trail headlamp and three pairs of Merino socks, totaling $58.00. The status is currently marked as \\\"delivered\\\".\\n\\nIs there anything else I can help you with regarding this order?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1264,
+  "output_tokens": 77
+ }
+}

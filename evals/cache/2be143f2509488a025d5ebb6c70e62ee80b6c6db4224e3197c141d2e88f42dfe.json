@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I don't have access to tracking numbers. The order status shows that your package for K-1006 (Ridge 2 tent and Groundsheet) has been shipped, but the tracking details aren't available through my system. You might be able to find this information by checking the email associated with your account or contacting our customer service team directly.\\n\\nI can help with other order or policy questions if you'd like!\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1301,
+  "output_tokens": 92
+ }
+}

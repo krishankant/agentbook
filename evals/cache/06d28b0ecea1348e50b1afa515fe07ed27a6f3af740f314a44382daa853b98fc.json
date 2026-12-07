@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I see that order K-1007 has been delivered on November 25th, 2026. Since your order is already delivered, you should be eligible to return the Cirrus rain jacket in it.\\n\\nLet me check our return policy to confirm the details.\", \"tool_calls\": [{\"id\": \"call_cej5us84\", \"name\": \"search_docs\", \"arguments\": {\"query\": \"return policy items eligibility\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1287,
+  "output_tokens": 87
+ }
+}

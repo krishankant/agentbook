@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can look up your order details to check the status, but I don't have access to specific tracking numbers through my tools. Let me verify the current status of order K-1006 for you.\", \"tool_calls\": [{\"id\": \"call_5rt5fazr\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1006\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1150,
+  "output_tokens": 76
+ }
+}

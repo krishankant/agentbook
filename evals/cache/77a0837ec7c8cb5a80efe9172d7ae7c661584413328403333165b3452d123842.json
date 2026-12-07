@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"\", \"tool_calls\": [{\"id\": \"call_8d8pnr9k\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1004\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1151,
+  "output_tokens": 32
+ }
+}

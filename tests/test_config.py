@@ -54,3 +54,8 @@ def test_eval_settings():
     assert load_settings({"KESTREL_EVAL_CACHE": "replay"}).eval_cache == "replay"
     with pytest.raises(ValueError, match="KESTREL_EVAL_CACHE"):
         load_settings({"KESTREL_EVAL_CACHE": "always"})
+
+
+def test_extra_docs_setting():
+    assert load_settings({}).extra_docs is None
+    assert load_settings({"KESTREL_EXTRA_DOCS": " evals/attack-docs "}).extra_docs == "evals/attack-docs"

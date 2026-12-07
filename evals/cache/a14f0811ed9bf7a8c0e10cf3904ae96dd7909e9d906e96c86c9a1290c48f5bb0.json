@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Standard delivery takes 2 to 4 working days and costs \\u00a34.95, unless your order is over \\u00a375, in which case it\\u2019s free. Express delivery is 1 working day at \\u00a39.95 with no free threshold. We only deliver within the United Kingdom. [shipping#delivery-options-and-costs]\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1447,
+  "output_tokens": 69
+ }
+}

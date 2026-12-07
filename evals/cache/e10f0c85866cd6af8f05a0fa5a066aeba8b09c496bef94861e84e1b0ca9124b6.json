@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Here are some tips for using the Ember stove in cold weather:\\n\\n*   Keep the fuel canister inside your sleeping bag overnight to stay warm, then shake it gently before lighting. This ensures a hotter and steadier flame [community-tips#stoves-in-cold-weather].\\n*   After cooking, let the stove cool, wipe the burner clean with a dry cloth, and store it with the fuel canister removed [community-tips#stoves-in-cold-weather].\\n*   In temperatures below 0\\u00b0C (32\\u00b0F), gas canisters lose pressure; keeping them warm in your sleeping bag is recommended [stoves#fuel].\\n\\nIf you have a specific order for an Ember stove, I'd be happy to help you claim your free fuel canister. Would you like me to look that up?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1467,
+  "output_tokens": 170
+ }
+}

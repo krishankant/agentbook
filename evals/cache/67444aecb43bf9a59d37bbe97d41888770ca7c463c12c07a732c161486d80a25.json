@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Yes, you can still return your order K-1007. Since your Cirrus rain jacket was delivered on November 25th, 2026, you're within the 30-day return window [returns#return-window], as long as it's unused, clean, and in its original packaging with tags attached.\\n\\nThe policy states that items must be unused for a full refund, but since this is a rain jacket rather than outdoor-used equipment like tents or sleeping bags, there are no special restrictions mentioned for it.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1640,
+  "output_tokens": 111
+ }
+}

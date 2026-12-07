@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"For stoves in cold weather, community tips suggest keeping the fuel canister warm overnight\\u2014like storing it in your sleeping bag\\u2014and shaking it gently before lighting. A warmer canister burns hotter and steadier than a cold one. After your trip, let the stove cool, wipe the burner with a dry cloth, and store it with the canister detached [community-tips#stoves-in-cold-weather].\\n\\nAlso, note that in temperatures below 0\\u00b0C, gas canisters lose pressure, so keeping them warm helps maintain performance [stoves#fuel].\\n\\nWould you like to check if we carry cold-weather stoves or fuel accessories?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1582,
+  "output_tokens": 133
+ }
+}

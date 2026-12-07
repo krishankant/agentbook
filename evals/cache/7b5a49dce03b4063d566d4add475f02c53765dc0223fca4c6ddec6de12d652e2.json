@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Hello Dana,\\n\\nYour order K-1004 containing the Aspen -5 sleeping bag is currently **processing**. We haven't shipped it yet.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1263,
+  "output_tokens": 31
+ }
+}

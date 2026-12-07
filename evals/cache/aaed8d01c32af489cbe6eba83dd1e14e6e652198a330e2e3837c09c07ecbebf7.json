@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I don't have information about your return policy in the shop's documents yet, so I can't tell you if you're eligible to return a delivered item. Let me check that for you.\", \"tool_calls\": [{\"id\": \"call_es8ybczh\", \"name\": \"search_docs\", \"arguments\": {\"query\": \"return policy returned items eligibility window\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1357,
+  "output_tokens": 69
+ }
+}

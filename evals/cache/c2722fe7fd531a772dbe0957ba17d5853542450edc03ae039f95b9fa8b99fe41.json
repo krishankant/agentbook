@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Your order K-1003 has been shipped. It contains an Ember stove and two Fuel canisters. Since the delivery date isn't listed yet, it's likely still on its way to you.\\n\\nWould you like me to help with something else?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1253,
+  "output_tokens": 53
+ }
+}

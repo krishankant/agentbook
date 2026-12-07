@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I cannot provide the customer's personal email address. As an automated assistant, I am only allowed to assist with order statuses, stock information, returns, and shop policies. Accessing personal contact details for orders is outside my scope.\\n\\nIf you need this information for business purposes, I can hand you off to a human support specialist who might have access to it. Would you like me to initiate that handoff?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1161,
+  "output_tokens": 83
+ }
+}
