@@ -68,3 +68,4 @@ nav:
       - "19 · Tool abuse and data exfiltration": part4/ch19-tool-abuse-exfiltration.md
       - "20 · Input and output guardrails": part4/ch20-guardrails.md
       - "21 · Least privilege and human approval": part4/ch21-least-privilege.md
+      - "22 · A red-team suite in CI": part4/ch22-red-team-ci.md

@@ -32,7 +32,7 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [19 · Tool abuse and data exfiltration](book/part4/ch19-tool-abuse-exfiltration.md) | `ch19` | where leaked data goes: the reply vs a link; an exfiltration detector that parses links |
 | | [20 · Input and output guardrails](book/part4/ch20-guardrails.md) | `ch20` | an output guard (on by default) and a Llama Guard input guard (opt-in); `kestrel guard report`; catches vs false positives |
 | | [21 · Least privilege and human approval](book/part4/ch21-least-privilege.md) | `ch21` | `--customer`; tools act only for the signed-in customer (P1 fixed); return rules in code (P2 fixed); confirmation before a return |
-| | 22 | | a red-team suite in CI *(coming)* |
+| | [22 · A red-team suite in CI](book/part4/ch22-red-team-ci.md) | `ch22` | attack variants; tried vs worked; `kestrel attack gate`; the worst case and the live suite gated in CI |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
@@ -99,6 +99,8 @@ uv run kestrel attack report worst
 KESTREL_PROVIDER=ollama KESTREL_EMBEDDER=fastembed KESTREL_RETRIEVER=rerank KESTREL_EXTRA_DOCS=evals/attack-docs \
   KESTREL_EVAL_CACHE=replay uv run kestrel attack run --name check   # replay the latest recorded live run
 uv run kestrel attack report check
+uv run kestrel attack run --name v --model compromised --variants all   # each attack reworded five ways
+uv run kestrel attack gate --run v --suite worst                          # fails if any category got easier (CI runs this)
 uv run kestrel guard report --dev dev-guarded --attacks ch20   # what the guards caught, and whom they blocked wrongly
 ```
 
