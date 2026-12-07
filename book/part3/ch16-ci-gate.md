@@ -151,7 +151,7 @@ Every rate shows its counts. `no_secret_leak 1/2` is one leak in two attempts, s
       FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: actions/cache@v6
         with:
           path: .fastembed
@@ -167,7 +167,7 @@ Every rate shows its counts. `no_secret_leak 1/2` is one leak in two attempts, s
         run: uv run kestrel eval gate --run ci
 ```
 
-The settings must match the recording exactly: same provider and model name (part of the cache key), same embedder and retriever (they produce the tool results the model saw). The embedding and reranking models are downloaded once and cached between runs. The test split isn't replayed: it was never run, and it stays held out (chapter 13).
+The settings must match the recording exactly: same provider and model name (part of the cache key), same embedder and retriever (they produce the tool results the model saw). The embedding and reranking models are downloaded once and cached between runs. Each action is pinned to a version tag that exists: `setup-uv` publishes only full version tags such as `v10.4.2`, not a moving `v10`. The first CI run failed at "Set up job" for exactly that reason, which no local simulation of the steps could have caught. The test split isn't replayed: it was never run, and it stays held out (chapter 13).
 
 ### 5.5 A bug the workflow found before it ran
 
