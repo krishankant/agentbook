@@ -39,3 +39,10 @@ def test_settings_embedder_choice():
     assert load_settings({}).index_dir == "var/index"
     with pytest.raises(ValueError, match="KESTREL_EMBEDDER"):
         load_settings({"KESTREL_EMBEDDER": "word2vec"})
+
+
+def test_settings_retriever_choice():
+    assert load_settings({}).retriever == "hybrid"
+    assert load_settings({"KESTREL_RETRIEVER": "BM25"}).retriever == "bm25"
+    with pytest.raises(ValueError, match="KESTREL_RETRIEVER"):
+        load_settings({"KESTREL_RETRIEVER": "magic"})

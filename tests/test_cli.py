@@ -1,3 +1,5 @@
+import pytest
+
 from kestrel.cli import main
 
 
@@ -128,3 +130,20 @@ def test_index_command_reports_unavailable_embedder(capsys, monkeypatch):
     monkeypatch.setitem(sys.modules, "fastembed", None)
     assert main(["index"]) == 2
     assert "KESTREL_EMBEDDER=hash" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name,kind", [("keyword", "KeywordRetriever"), ("bm25", "BM25Retriever"),
+                                       ("vector", "VectorRetriever"), ("hybrid", "HybridRetriever"),
+                                       ("rerank", "RerankRetriever")])
+def test_make_retriever_choices(monkeypatch, name, kind):
+    from kestrel.cli import make_retriever
+    from kestrel.config import load_settings
+    monkeypatch.setenv("KESTREL_RETRIEVER", name)
+    assert type(make_retriever(load_settings())).__name__ == kind  # nothing is downloaded: models load lazily
+
+
+def test_search_command_prints_ranked_ids(capsys):
+    assert main(["search", "how much does delivery cost?"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("hybrid: ") and len(lines) == 6
+    assert any("shipping#delivery-options-and-costs" in line for line in lines[1:])

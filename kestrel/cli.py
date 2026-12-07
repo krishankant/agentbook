@@ -21,7 +21,10 @@ from kestrel.knowledge.chunking import chunk_all
 from kestrel.knowledge.docs import load_docs
 from kestrel.knowledge.embed import Embedder, FastEmbedder, HashEmbedder
 from kestrel.knowledge.index import load_or_build_index
-from kestrel.knowledge.keyword import Retriever
+from kestrel.knowledge.bm25 import BM25Retriever
+from kestrel.knowledge.hybrid import HybridRetriever
+from kestrel.knowledge.keyword import KeywordRetriever, Retriever
+from kestrel.knowledge.rerank import CrossEncoderReranker, RerankRetriever
 from kestrel.knowledge.vector import VectorRetriever
 from kestrel.tools import search_tool, store_tools
 from kestrel.types import ToolCall, ToolResult
@@ -45,12 +48,23 @@ def make_embedder(settings: Settings) -> Embedder:
 
 
 def make_retriever(settings: Settings | None = None) -> Retriever:
-    """Vector search over chunks, using the saved index (rebuilt if the documents or the model changed)."""
+    """The retriever named by KESTREL_RETRIEVER, over the shop's chunks."""
     settings = settings or load_settings()
     chunks = chunk_all(load_docs())
+    items = [(c.id, c.heading, c.text) for c in chunks]
+    if settings.retriever == "keyword":
+        return KeywordRetriever(items)
+    if settings.retriever == "bm25":
+        return BM25Retriever(items)
     embedder = make_embedder(settings)
-    vectors, _ = load_or_build_index(settings.index_dir, chunks, embedder)
-    return VectorRetriever(chunks, embedder, vectors)
+    vectors, _ = load_or_build_index(settings.index_dir, chunks, embedder)  # rebuilt if docs or model changed
+    vector = VectorRetriever(chunks, embedder, vectors)
+    if settings.retriever == "vector":
+        return vector
+    hybrid = HybridRetriever([BM25Retriever(items), vector])
+    if settings.retriever == "hybrid":
+        return hybrid
+    return RerankRetriever(hybrid, CrossEncoderReranker())
 
 
 def _hooks(args, audit_path: Path | None = None) -> Hooks:
@@ -122,6 +136,14 @@ def _index(args) -> int:
     return 0
 
 
+def _search(args) -> int:
+    settings = load_settings()
+    print(f"{settings.retriever}: {args.query}")
+    for hit in make_retriever(settings).search(args.query, k=args.k):
+        print(f"  {hit.score:8.4f}  {hit.id}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kestrel")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -134,10 +156,13 @@ def main(argv: list[str] | None = None) -> int:
     chat.add_argument("--verbose", action="store_true", help="print each tool call and result")
     chat.add_argument("--allow", help="comma-separated tool names; every other tool is denied")
     sub.add_parser("index", help="embed the shop's documents and save the vector index")
+    search = sub.add_parser("search", help="show what search_docs would return for a query")
+    search.add_argument("query")
+    search.add_argument("-k", type=int, default=5, help="how many results (default 5)")
     args = parser.parse_args(argv)
 
     try:
-        return {"ask": _ask, "chat": _chat, "index": _index}[args.command](args)
+        return {"ask": _ask, "chat": _chat, "index": _index, "search": _search}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

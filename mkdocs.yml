@@ -54,3 +54,4 @@ nav:
       - "7 · Why retrieval": part2/ch07-why-retrieval.md
       - "8 · Parsing and chunking": part2/ch08-chunking.md
       - "9 · Embeddings and vector search": part2/ch09-embeddings.md
+      - "10 · Hybrid search and reranking": part2/ch10-hybrid-rerank.md

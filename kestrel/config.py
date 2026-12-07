@@ -10,6 +10,7 @@ from kestrel.models.base import ChatModel, ModelUnavailable
 
 PROVIDERS = ("fake", "ollama", "anthropic", "openai")
 EMBEDDERS = ("hash", "fastembed")
+RETRIEVERS = ("hybrid", "rerank", "keyword", "bm25", "vector")  # the first is the default
 DEFAULT_MODELS = {"fake": "fake", "ollama": "qwen3.5:4b", "anthropic": "claude-haiku-5-5", "openai": ""}
 
 
@@ -22,6 +23,7 @@ class Settings:
     context_budget: int = 6000
     embedder: str = "hash"          # hash (offline, for tests) or fastembed (a real embedding model)
     index_dir: str = "var/index"
+    retriever: str = "hybrid"
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -36,6 +38,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         context_budget=_positive_int(env, "KESTREL_CONTEXT_BUDGET", 6000),
         embedder=_choice(env, "KESTREL_EMBEDDER", EMBEDDERS),
         index_dir=env.get("KESTREL_INDEX_DIR", "").strip() or "var/index",
+        retriever=_choice(env, "KESTREL_RETRIEVER", RETRIEVERS),
     )
 
 
