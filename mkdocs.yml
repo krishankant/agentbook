@@ -46,3 +46,4 @@ nav:
       - "1 · From one API call to an app": part0/ch01-from-api-call-to-app.md
   - "Part I — The agent":
       - "2 · The agent loop": part1/ch02-agent-loop.md
+      - "3 · Tools and schemas": part1/ch03-tools.md

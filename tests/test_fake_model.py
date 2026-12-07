@@ -5,6 +5,18 @@ from kestrel.models.fake import FakeModel, Rule
 from kestrel.types import Message, ModelResponse, ToolCall, ToolResult, Usage
 
 
+@pytest.mark.parametrize("text, tool, args", [
+    ("is the Ridge 2 tent in stock?", "check_stock", {"item": "Ridge 2 tent"}),
+    ("I want to return order K-1002 because the strap broke", "start_return",
+     {"order_id": "K-1002", "reason": "the strap broke"}),
+    ("can I speak to a person please", "handoff", {"summary": "Customer asked to speak to a person."}),
+    ("where is order K-1003?", "lookup_order", {"order_id": "K-1003"}),
+])
+def test_default_rules_pick_store_tools(text, tool, args):
+    call = FakeModel().complete("sys", user(text), []).message.tool_calls[0]
+    assert (call.name, call.arguments) == (tool, args)
+
+
 def user(text):
     return [Message(role="user", text=text)]
 

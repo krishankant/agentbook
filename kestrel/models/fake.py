@@ -31,6 +31,11 @@ class Rule:
 
 DEFAULT_RULES: list[Rule] = [
     Rule(r"^\s*(hi|hello|hey)\b", answer="Hello! I'm Kestrel's support assistant. How can I help?"),
+    Rule(r"\b(?:person|human|someone real)\b", tool="handoff",
+         args={"summary": "Customer asked to speak to a person."}),
+    Rule(r"\breturn (?:order )?(K-\d{4})\b.*?\bbecause (.+?)[.!?]?$", tool="start_return",
+         args={"order_id": "$1", "reason": "$2"}),
+    Rule(r"\bis (?:the )?(.+?) in stock\b", tool="check_stock", args={"item": "$1"}),
     Rule(r"\b(K-\d{4})\b", tool="lookup_order", args={"order_id": "$1"}),
 ]
 

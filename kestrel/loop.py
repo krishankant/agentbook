@@ -6,7 +6,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from kestrel.models.base import ChatModel
-from kestrel.types import Message, ToolCall, ToolResult, ToolSpec, Usage
+from kestrel.tools import ToolRegistry
+from kestrel.types import Message, Usage
 
 
 @dataclass
@@ -21,8 +22,7 @@ class RunResult:
 @dataclass
 class Agent:
     model: ChatModel
-    tools: dict[str, Callable[..., str]]
-    specs: list[ToolSpec]
+    tools: ToolRegistry
     system: str
     max_steps: int = 8
     on_step: Callable[[str, object], None] = field(default=lambda kind, data: None)
@@ -31,7 +31,7 @@ class Agent:
         messages = [*history, Message(role="user", text=user_text)]
         usage = Usage()
         for step in range(1, self.max_steps + 1):
-            response = self.model.complete(self.system, messages, self.specs)
+            response = self.model.complete(self.system, messages, self.tools.specs())
             usage = usage + response.usage
             messages.append(response.message)
             if response.stop_reason != "tool_use" or not response.message.tool_calls:
@@ -40,12 +40,8 @@ class Agent:
             results = []
             for call in response.message.tool_calls:
                 self.on_step("call", call)
-                result = self._run_tool(call)
+                result = self.tools.run(call)  # never raises: failures are error results
                 self.on_step("result", result)
                 results.append(result)
             messages.append(Message(role="user", tool_results=tuple(results)))
         return RunResult("", messages, self.max_steps, usage, "max_steps")
-
-    def _run_tool(self, call: ToolCall) -> ToolResult:
-        fn = self.tools[call.name]
-        return ToolResult(call.id, fn(**call.arguments))

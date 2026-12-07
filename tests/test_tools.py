@@ -1,0 +1,84 @@
+import json
+import time
+
+from kestrel.shop import Shop
+from kestrel.tools import Tool, ToolRegistry, store_tools
+from kestrel.types import ToolCall, ToolSpec
+
+ECHO = ToolSpec("echo", "Echo text.", {
+    "type": "object",
+    "properties": {"text": {"type": "string"}, "times": {"type": "integer"}},
+    "required": ["text"],
+})
+
+
+def registry(fn=lambda text, times=1: text * times, **kw):
+    return ToolRegistry([Tool(ECHO, fn)], **kw)
+
+
+def test_unknown_tool_is_error_result():
+    r = registry().run(ToolCall("c1", "nope", {}))
+    assert r.is_error and r.tool_call_id == "c1"
+    assert r.content == "unknown tool: nope. Available: echo"
+
+
+def test_missing_required_arg_is_error_result():
+    r = registry().run(ToolCall("c1", "echo", {}))
+    assert r.is_error and "missing required argument: text" in r.content
+
+
+def test_wrong_type_is_error_result():
+    r = registry().run(ToolCall("c1", "echo", {"text": "a", "times": "2"}))
+    assert r.is_error and "times" in r.content and "integer" in r.content
+
+
+def test_unknown_arg_is_error_result():
+    r = registry().run(ToolCall("c1", "echo", {"text": "a", "colour": "red"}))
+    assert r.is_error and "unknown argument: colour" in r.content
+
+
+def test_exception_becomes_error_result():
+    def broken(text, times=1):
+        raise ValueError("database is down")
+    r = registry(broken).run(ToolCall("c1", "echo", {"text": "a"}))
+    assert r.is_error and r.content == "ValueError: database is down"
+
+
+def test_timeout_becomes_error_result():
+    def slow(text, times=1):
+        time.sleep(0.5)
+        return text
+    r = registry(slow, timeout_s=0.1).run(ToolCall("c1", "echo", {"text": "a"}))
+    assert r.is_error and r.content == "timed out after 0.1s"
+
+
+def test_truncation_marks_remaining():
+    r = registry(max_chars=10).run(ToolCall("c1", "echo", {"text": "x" * 25}))
+    assert not r.is_error
+    assert r.content == "x" * 10 + "\n[truncated: 15 more characters]"
+
+
+def test_store_tools_specs_are_valid_schema():
+    specs = store_tools(Shop.load()).specs()
+    assert [s.name for s in specs] == ["lookup_order", "check_stock", "start_return", "handoff"]
+    for s in specs:
+        assert s.parameters["type"] == "object"
+        assert set(s.parameters["required"]) <= set(s.parameters["properties"])
+
+
+def test_check_stock_states_availability_in_words():
+    tools = store_tools(Shop.load())
+    out = json.loads(tools.run(ToolCall("a", "check_stock", {"item": "Summit 3 tent"})).content)
+    assert out["availability"] == "OUT OF STOCK"
+    ok = json.loads(tools.run(ToolCall("b", "check_stock", {"item": "Ridge 2 tent"})).content)
+    assert ok["availability"] == "in stock (4 left)"
+
+
+def test_store_tools_behaviour():
+    returns = []
+    tools = store_tools(Shop.load(), returns)
+    assert "we_sell" in json.loads(tools.run(ToolCall("a", "check_stock", {"item": "hammock"})).content)
+    assert "no order" in tools.run(ToolCall("b", "lookup_order", {"order_id": "K-9999"})).content
+    started = json.loads(tools.run(ToolCall("c", "start_return", {"order_id": "K-1002", "reason": "strap broke"})).content)
+    assert started["return_id"] == "R-0001" and returns[0]["order_id"] == "K-1002"
+    assert "handoff_id" in json.loads(tools.run(ToolCall("d", "handoff", {"summary": "wants a person"})).content)

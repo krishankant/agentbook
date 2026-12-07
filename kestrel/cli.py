@@ -10,32 +10,20 @@ from kestrel.config import load_settings, make_model
 from kestrel.loop import Agent
 from kestrel.models.base import ModelError, ModelUnavailable
 from kestrel.shop import Shop
-from kestrel.types import ToolCall, ToolResult, ToolSpec
+from kestrel.tools import store_tools
+from kestrel.types import ToolCall, ToolResult
 
 SYSTEM = (
     "You are Kestrel Outfitters' support assistant. Kestrel sells tents, backpacks, "
     "sleeping bags, stoves, rain jackets and other camping gear. "
-    "Use the tools to look things up; never guess an order's status."
-)
-
-ORDER_SPEC = ToolSpec(
-    name="lookup_order",
-    description="Look up one order by its id (like K-1001). Returns the order's items, total, status and delivery date.",
-    parameters={
-        "type": "object",
-        "properties": {"order_id": {"type": "string", "description": "The order id, e.g. K-1001"}},
-        "required": ["order_id"],
-    },
+    "Use the tools to look things up; never guess an order's status or whether something is in stock. "
+    "If a tool returns an error, read it and try again with corrected arguments. "
+    "If you cannot help, use the handoff tool."
 )
 
 
 def build_agent(model, verbose: bool = False) -> Agent:
-    shop = Shop.load()
-
-    def lookup_order(order_id: str) -> str:
-        return json.dumps(shop.order(order_id))
-
-    return Agent(model, {"lookup_order": lookup_order}, [ORDER_SPEC], SYSTEM,
+    return Agent(model, store_tools(Shop.load()), SYSTEM,
                  on_step=_printer if verbose else (lambda kind, data: None))
 
 
@@ -43,7 +31,8 @@ def _printer(kind: str, data: object) -> None:
     if kind == "call" and isinstance(data, ToolCall):
         print(f"→ tool {data.name} {json.dumps(data.arguments)}")
     elif kind == "result" and isinstance(data, ToolResult):
-        print(f"← {data.content}")
+        mark = "✗ " if data.is_error else ""
+        print(f"← {mark}{data.content}")
 
 
 def main(argv: list[str] | None = None) -> int:
