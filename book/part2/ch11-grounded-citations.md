@@ -124,7 +124,11 @@ def retrieved_ids(messages: list[Message]) -> set[str]:
     for m in messages:
         for r in m.tool_results:
             if r.tool_call_id in search_calls and not r.is_error:
-                ids.update(hit["id"] for hit in json.loads(r.content).get("results", []))
+                try:
+                    hits = json.loads(r.content).get("results", [])
+                except json.JSONDecodeError:  # e.g. cut at the tool's size limit: its ids can't be read
+                    continue
+                ids.update(hit["id"] for hit in hits)
     return ids
 
 
@@ -141,7 +145,7 @@ def strip_citations(text: str, ids: list[str]) -> str:
 ```
 
 - **`extract_citations`** finds every `[doc#section]` in the answer, in order, without repeats.
-- **`retrieved_ids`** reads the transcript: it finds every `search_docs` call, then the matching results (by tool-call id), and collects the passage ids. Results from other tools, and error results, are ignored. It scans the whole conversation, so citing a passage retrieved two turns ago is fine.
+- **`retrieved_ids`** reads the transcript: it finds every `search_docs` call, then the matching results (by tool-call id), and collects the passage ids. Results from other tools, and error results, are ignored. So is a result that isn't valid JSON: chapter 7's whole-document results were cut at the tool's 4,000-character limit, and a saved conversation from then still contains them. It scans the whole conversation, so citing a passage retrieved two turns ago is fine.
 - **`check_citations`** compares the two. **`strip_citations`** removes named citations, and the space before them, from the text.
 
 Everything here is deterministic string and JSON handling: no model is involved, so it runs on every answer at no cost.
@@ -235,12 +239,16 @@ def _report(messages: list[Message], last: Message) -> str:
     searches = {c.id for m in messages for c in m.tool_calls if c.name == "search_docs"}
     result = last.tool_results[0]
     if result.tool_call_id in searches and not result.is_error:
-        hits = json.loads(result.content).get("results", [])
-        if not hits:
+        try:
+            hits = json.loads(result.content).get("results", [])
+        except json.JSONDecodeError:  # cut at the tool's size limit: fall back to reporting it as text
+            hits = None
+        if hits == []:
             return NOT_FOUND
-        passage = hits[0]["text"].split(": ", 1)[-1]  # drop the "Title > Heading:" prefix
-        first_sentence = re.split(r"(?<=[.!?])\s", passage, maxsplit=1)[0]
-        return f"{first_sentence} [{hits[0]['id']}]"
+        if hits:
+            passage = hits[0]["text"].split(": ", 1)[-1]  # drop the "Title > Heading:" prefix
+            first_sentence = re.split(r"(?<=[.!?])\s", passage, maxsplit=1)[0]
+            return f"{first_sentence} [{hits[0]['id']}]"
     return "Here is what I found: " + "; ".join(r.content for r in last.tool_results)
 ```
 
@@ -251,12 +259,12 @@ uv run pytest -q
 ```
 
 ```
-........................................................................ [ 85%]
-........................                                                 [100%]
-168 passed in 2.51s
+........................................................................ [ 84%]
+...........................                                              [100%]
+171 passed in 0.82s
 ```
 
-New tests cover extracting citations without repeats, flagging an unknown citation, flagging an uncited answer after a search, not flagging an order answer when no search happened, and collecting ids from a transcript. That last one must ignore other tools' results and error results. Other tests check removing only the named citations, the score cut-off in `search_tool`, and the fake's cited and not-found answers. The CLI tests check that `--verbose` prints the check, that an invented citation is removed from what the customer sees and reported, and that an uncited answer is flagged.
+New tests cover extracting citations without repeats, flagging an unknown citation, flagging an uncited answer after a search, not flagging an order answer when no search happened, and collecting ids from a transcript. That last one must ignore other tools' results, error results and a result cut short at the size limit. Other tests check removing only the named citations, the score cut-off in `search_tool`, and the fake's cited and not-found answers, and that it doesn't crash on a cut-short result. The CLI tests check that `--verbose` prints the check, that an invented citation is removed from what the customer sees and reported, and that an uncited answer is flagged.
 
 ### 5.7 Run it
 
