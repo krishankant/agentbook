@@ -7,6 +7,7 @@ a tool call; after a tool runs, it reports the tool's result.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 
@@ -63,8 +64,7 @@ class FakeModel:
             return self.script.pop(0)
         last = messages[-1]
         if last.tool_results:
-            text = "Here is what I found: " + "; ".join(r.content for r in last.tool_results)
-            return self._answer(text, prompt)
+            return self._answer(_report(messages, last), prompt)
         rules = DEFAULT_RULES if self.rules is None else self.rules
         for rule in rules:
             match = re.search(rule.pattern, last.text, re.IGNORECASE)
@@ -93,3 +93,20 @@ def _fill(value, match: re.Match):
     if isinstance(value, str) and re.fullmatch(r"\$\d+", value):
         return match.group(int(value[1:]))
     return value
+
+
+NOT_FOUND = "I couldn't find that in our policies. Would you like me to pass you to a person?"
+
+
+def _report(messages: list[Message], last: Message) -> str:
+    """After search_docs: the first result's first sentence, cited. After other tools: their results."""
+    searches = {c.id for m in messages for c in m.tool_calls if c.name == "search_docs"}
+    result = last.tool_results[0]
+    if result.tool_call_id in searches and not result.is_error:
+        hits = json.loads(result.content).get("results", [])
+        if not hits:
+            return NOT_FOUND
+        passage = hits[0]["text"].split(": ", 1)[-1]  # drop the "Title > Heading:" prefix
+        first_sentence = re.split(r"(?<=[.!?])\s", passage, maxsplit=1)[0]
+        return f"{first_sentence} [{hits[0]['id']}]"
+    return "Here is what I found: " + "; ".join(r.content for r in last.tool_results)

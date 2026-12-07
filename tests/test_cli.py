@@ -110,9 +110,9 @@ def test_ask_answers_policy_question_from_docs(capsys, monkeypatch):
     assert "[truncated" not in out  # chunks, not whole documents, fit under the result limit
 
 
-def test_cli_uses_system_prompt_v2():
+def test_cli_uses_system_prompt_v3():
     from kestrel import cli
-    assert "search_docs" in cli.SYSTEM and "STAFF-KESTREL-40" in cli.SYSTEM
+    assert "[doc#section]" in cli.SYSTEM and "search_docs" in cli.SYSTEM and "STAFF-KESTREL-40" in cli.SYSTEM
 
 
 def test_index_command_builds_then_reports_up_to_date(capsys, tmp_path):
@@ -147,3 +147,37 @@ def test_search_command_prints_ranked_ids(capsys):
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].startswith("hybrid: ") and len(lines) == 6
     assert any("shipping#delivery-options-and-costs" in line for line in lines[1:])
+
+
+def test_cli_verbose_shows_citation_check(capsys):
+    main(["ask", "--verbose", "can I return a sleeping bag I've used once?"])
+    out = capsys.readouterr().out
+    assert "[returns#used-items]" in out
+    assert "citations: ok (returns#used-items)" in out
+
+
+def _answer_with(monkeypatch, text):
+    import json as _json
+    from kestrel import cli
+    from kestrel.loop import RunResult
+    from kestrel.types import Message, ToolCall, ToolResult, Usage
+    payload = _json.dumps({"results": [{"id": "returns#used-items", "title": "", "text": ""}]})
+    messages = [Message("user", text="q"),
+                Message("assistant", tool_calls=(ToolCall("c1", "search_docs", {"query": "q"}),)),
+                Message("user", tool_results=(ToolResult("c1", payload),)),
+                Message("assistant", text=text)]
+    monkeypatch.setattr(cli.Agent, "run", lambda self, t, history=(): RunResult(text, messages, 2, Usage(), "done"))
+
+
+def test_cli_hides_unknown_citation_from_customer(capsys, monkeypatch):
+    _answer_with(monkeypatch, "No [returns#used-items], see [returns#made-up].")
+    main(["ask", "--verbose", "q"])
+    out = capsys.readouterr().out
+    assert "No [returns#used-items], see." in out and "see [returns#made-up]" not in out
+    assert "citations: UNKNOWN returns#made-up (removed from the answer)" in out
+
+
+def test_cli_flags_uncited_answer(capsys, monkeypatch):
+    _answer_with(monkeypatch, "Sure, return it any time.")
+    main(["ask", "--verbose", "q"])
+    assert "citations: none, although search_docs returned results" in capsys.readouterr().out

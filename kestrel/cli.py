@@ -18,6 +18,7 @@ from kestrel.prompts import load_prompt
 from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
 from kestrel.knowledge.chunking import chunk_all
+from kestrel.knowledge.citations import CitationCheck, check_citations, retrieved_ids, strip_citations
 from kestrel.knowledge.docs import load_docs
 from kestrel.knowledge.embed import Embedder, FastEmbedder, HashEmbedder
 from kestrel.knowledge.index import load_or_build_index
@@ -29,7 +30,8 @@ from kestrel.knowledge.vector import VectorRetriever
 from kestrel.tools import search_tool, store_tools
 from kestrel.types import ToolCall, ToolResult
 
-SYSTEM = load_prompt("system@v2")
+SYSTEM = load_prompt("system@v3")
+RERANK_MIN_SCORE = -6.0  # from the scores measured in chapter 11; see the chapter before changing it
 
 
 def build_agent(model, store: Store | None = None, session_id: str = "s-ask", verbose: bool = False,
@@ -37,7 +39,10 @@ def build_agent(model, store: Store | None = None, session_id: str = "s-ask", ve
     if store is None:  # a one-off question gets a throwaway store
         store = SQLiteStore(Path(tempfile.mkdtemp()) / "ask.db")
     settings = settings or load_settings()
-    tools = store_tools(Shop.load(), store, session_id).with_tools(search_tool(make_retriever(settings)))
+    retriever = make_retriever(settings)
+    # Only the reranker's scores separate "no answer" from "answer" well enough to cut on (chapter 11).
+    min_score = RERANK_MIN_SCORE if settings.retriever == "rerank" else None
+    tools = store_tools(Shop.load(), store, session_id).with_tools(search_tool(retriever, min_score=min_score))
     return Agent(model, tools, SYSTEM,
                  context_budget=settings.context_budget, hooks=hooks,
                  on_step=_printer if verbose else (lambda kind, data: None))
@@ -76,10 +81,24 @@ def _hooks(args, audit_path: Path | None = None) -> Hooks:
     return hooks
 
 
-def _show(result) -> str:
+def _show(result, verbose: bool = False) -> str:
+    text = result.text
+    check = check_citations(text, retrieved_ids(result.messages))
+    if check.unknown:  # never show the customer a citation to a passage nobody retrieved
+        text = strip_citations(text, check.unknown)
+    if verbose and (check.cited or check.uncited_answer):
+        print(_citation_line(check))
     if result.stopped == "done":
-        return result.text
-    return f"{result.text}\n[stopped: {result.stopped} after {result.steps} steps]".lstrip()
+        return text
+    return f"{text}\n[stopped: {result.stopped} after {result.steps} steps]".lstrip()
+
+
+def _citation_line(check: CitationCheck) -> str:
+    if check.unknown:
+        return f"citations: UNKNOWN {', '.join(check.unknown)} (removed from the answer)"
+    if check.uncited_answer:
+        return "citations: none, although search_docs returned results"
+    return f"citations: ok ({', '.join(check.cited)})"
 
 
 def _printer(kind: str, data: object) -> None:
@@ -93,7 +112,7 @@ def _printer(kind: str, data: object) -> None:
 def _ask(args) -> int:
     settings = load_settings()
     agent = build_agent(make_model(settings), verbose=args.verbose, hooks=_hooks(args), settings=settings)
-    print(_show(agent.run(args.text)))
+    print(_show(agent.run(args.text), args.verbose))
     return 0
 
 
@@ -118,7 +137,7 @@ def _chat(args) -> int:
         result = agent.run(text, history)
         history = result.messages
         store.save_session(session_id, history)  # save after every turn
-        print(f"kestrel> {_show(result)}")
+        print(f"kestrel> {_show(result, args.verbose)}")
     return 0
 
 

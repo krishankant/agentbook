@@ -112,3 +112,13 @@ def test_registry_with_tools_adds_a_tool():
     base = ToolRegistry([])
     more = base.with_tools(search_tool(KeywordRetriever([])))
     assert [s.name for s in more.specs()] == ["search_docs"] and base.specs() == []
+
+
+def test_low_score_results_become_nothing_found():
+    from kestrel.knowledge.keyword import KeywordRetriever
+    from kestrel.tools import search_tool
+    r = KeywordRetriever([("a", "A", "tent poles"), ("b", "B", "tent")])
+    out = json.loads(search_tool(r, min_score=2).fn(query="tent poles"))
+    assert [x["id"] for x in out["results"]] == ["a"]
+    out = json.loads(search_tool(r, min_score=5).fn(query="tent poles"))
+    assert out == {"results": [], "note": "nothing found for 'tent poles'"}

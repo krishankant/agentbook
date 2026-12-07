@@ -1,3 +1,4 @@
+import json
 import pytest
 
 from kestrel.models.base import ModelError
@@ -76,3 +77,25 @@ def test_fake_routes_policy_question_to_search_docs():
 
 def test_fake_order_id_wins_over_policy_words():
     assert _first_call("what is the return window for K-1003?").name == "lookup_order"
+
+
+def _after_search(content):
+    from kestrel.models.fake import FakeModel
+    from kestrel.types import Message, ToolCall, ToolResult
+    msgs = [Message("user", text="can I return a used sleeping bag?"),
+            Message("assistant", tool_calls=(ToolCall("call_1", "search_docs", {"query": "q"}),)),
+            Message("user", tool_results=(ToolResult("call_1", content),))]
+    return FakeModel().complete("sys", msgs, []).message.text
+
+
+def test_fake_answer_cites_first_result():
+    content = json.dumps({"results": [
+        {"id": "returns#used-items", "title": "Used items",
+         "text": "Returns and refunds > Used items: We cannot accept used items. Other words."},
+        {"id": "faq#x", "title": "X", "text": "FAQ > X: something else."}]})
+    assert _after_search(content) == "We cannot accept used items. [returns#used-items]"
+
+
+def test_fake_says_not_found_when_nothing_found():
+    text = _after_search(json.dumps({"results": [], "note": "nothing found for 'q'"}))
+    assert text == "I couldn't find that in our policies. Would you like me to pass you to a person?"

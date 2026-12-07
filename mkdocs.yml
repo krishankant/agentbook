@@ -55,3 +55,4 @@ nav:
       - "8 · Parsing and chunking": part2/ch08-chunking.md
       - "9 · Embeddings and vector search": part2/ch09-embeddings.md
       - "10 · Hybrid search and reranking": part2/ch10-hybrid-rerank.md
+      - "11 · Grounded answers and citations": part2/ch11-grounded-citations.md

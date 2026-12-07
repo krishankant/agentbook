@@ -163,11 +163,17 @@ def store_tools(shop: Shop, store: Store, session_id: str) -> ToolRegistry:
     ])
 
 
-def search_tool(retriever: Retriever, k: int = 3) -> Tool:
-    """search_docs: look up the shop's policies and product guides."""
+def search_tool(retriever: Retriever, k: int = 3, min_score: float | None = None) -> Tool:
+    """search_docs: look up the shop's policies and product guides.
+
+    Results scoring below `min_score` are dropped, so a search that found nothing
+    convincing says "nothing found" instead of handing the model weak passages.
+    """
 
     def search_docs(query: str) -> str:
         hits = retriever.search(query, k=k)
+        if min_score is not None:
+            hits = [h for h in hits if h.score >= min_score]
         if not hits:
             return json.dumps({"results": [], "note": f"nothing found for {query!r}"})
         return json.dumps({"results": [{"id": h.id, "title": h.title, "text": h.text} for h in hits]})
