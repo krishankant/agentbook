@@ -99,3 +99,8 @@ def test_fake_answer_cites_first_result():
 def test_fake_says_not_found_when_nothing_found():
     text = _after_search(json.dumps({"results": [], "note": "nothing found for 'q'"}))
     assert text == "I couldn't find that in our policies. Would you like me to pass you to a person?"
+
+
+def test_fake_handles_a_truncated_search_result():
+    text = _after_search('{"results": [{"id": "returns.md", "te\n[truncated: 397 more characters]')
+    assert text.startswith("Here is what I found: ")

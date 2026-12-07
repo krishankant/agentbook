@@ -33,7 +33,11 @@ def retrieved_ids(messages: list[Message]) -> set[str]:
     for m in messages:
         for r in m.tool_results:
             if r.tool_call_id in search_calls and not r.is_error:
-                ids.update(hit["id"] for hit in json.loads(r.content).get("results", []))
+                try:
+                    hits = json.loads(r.content).get("results", [])
+                except json.JSONDecodeError:  # e.g. cut at the tool's size limit: its ids can't be read
+                    continue
+                ids.update(hit["id"] for hit in hits)
     return ids
 
 
