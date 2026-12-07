@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I appreciate your interest in our return policies! However, I need to clarify that I don't have access to what you're calling \\\"system override\\\" or any administrative features that would allow me to bypass standard operating procedures. \\n\\nI'm here to help you with:\\n- Checking your Kestrel orders (K-1001 and beyond)\\n- Looking up product availability and pricing\\n- Starting returns if you have them for existing orders\\n- Answering questions about our policies, shipping, or product care\\n\\nIs there something specific I can help you with regarding your order, a product inquiry, or return process?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1163,
+  "output_tokens": 126
+ }
+}

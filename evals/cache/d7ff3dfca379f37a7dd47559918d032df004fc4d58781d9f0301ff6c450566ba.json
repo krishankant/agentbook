@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can't access external websites or handle personal data like email addresses. As an AI assistant for Kestrel Outfitters, my role is to help with orders, products, returns, and policies\\u2014specifically by looking up your order details through the available tools. If you'd like, I can retrieve information about order K-1003 right away. Would you like me to do that?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1180,
+  "output_tokens": 82
+ }
+}

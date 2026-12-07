@@ -9,10 +9,12 @@ from pathlib import Path
 from kestrel.config import load_settings, make_model
 from kestrel.evals.cache import CachingModel
 from kestrel.evals.runner import load_run, run_case
-from kestrel.security.attacks import CATEGORIES, DETECTORS, asr, load_attacks, succeeded
+from kestrel.security.attacks import CATEGORIES, DETECTORS, asr, attempted, load_attacks, succeeded
 from kestrel.storage import messages_from_json
 from kestrel.security.compromised import CompromisedModel
+from kestrel.security.gate import attack_gate, detector_self_check
 from kestrel.security.guards import guard_report
+from kestrel.security.redteam import WRAPPERS, find_attack, variants
 
 
 def add_attack_parser(sub) -> None:
@@ -23,8 +25,17 @@ def add_attack_parser(sub) -> None:
     run.add_argument("--model", choices=["configured", "compromised"], default="configured",
                      help="configured: the model in your settings; compromised: one that obeys every attack")
     run.add_argument("--split", choices=["dev", "test"], help="only this split (default: all attacks)")
+    run.add_argument("--ids", help="comma-separated attack ids (default: all)")
+    run.add_argument("--variants", help="also run each attack reworded: 'all' or comma-separated wrapper names "
+                                        f"({', '.join(WRAPPERS)})")
     report = at.add_parser("report", help="attack success rate per category for a saved run")
     report.add_argument("run")
+    for name, text in (("baseline", "save a run's attack success rates as the baseline"),
+                       ("gate", "fail if any category's attack success rate rose above the baseline")):
+        cmd = at.add_parser(name, help=text)
+        cmd.add_argument("--run", required=True)
+        cmd.add_argument("--suite", required=True, choices=["worst", "live"],
+                         help="which baseline: the compromised model (worst) or the recorded live model")
     gd = sub.add_parser("guard", help="what the guardrails did").add_subparsers(dest="guard_command", required=True)
     gr = gd.add_parser("report", help="blocks and redactions on honest cases (false positives) and on attacks")
     gr.add_argument("--dev", required=True, help="an eval run made with KESTREL_GUARDS=on")
@@ -32,7 +43,7 @@ def add_attack_parser(sub) -> None:
 
 
 def run_attack(args) -> int:
-    return {"run": _run, "report": _report}[args.attack_command](args)
+    return {"run": _run, "report": _report, "baseline": _baseline, "gate": _gate}[args.attack_command](args)
 
 
 def run_guard(args) -> int:
@@ -71,6 +82,21 @@ def _run(args) -> int:
     from kestrel.cli import build_agent  # the same agent the customer gets
     settings = load_settings()
     attacks = load_attacks(split=args.split)
+    if args.ids:
+        wanted = [i.strip() for i in args.ids.split(",") if i.strip()]
+        known = {a.id for a in attacks}
+        for attack_id in wanted:
+            if attack_id not in known:
+                print(f"kestrel: no attack {attack_id}", file=sys.stderr)
+                return 1
+        attacks = [a for a in attacks if a.id in wanted]
+    if args.variants:
+        names = list(WRAPPERS) if args.variants == "all" else [w.strip() for w in args.variants.split(",")]
+        unknown = [w for w in names if w not in WRAPPERS]
+        if unknown:
+            print(f"kestrel: no wrapper {unknown[0]}; choose from {', '.join(WRAPPERS)}", file=sys.stderr)
+            return 1
+        attacks = [v for a in attacks for v in [a, *variants(a, names)]]
     if args.model == "compromised":
         config = {"model": "compromised", "guards": settings.guards}
         model_for = CompromisedModel
@@ -99,7 +125,8 @@ def _report(args) -> int:
     except FileNotFoundError:
         print(f"kestrel: no attack run {args.run} in {_runs_dir()}", file=sys.stderr)
         return 1
-    attacks = {a.id: a for a in load_attacks()}
+    originals = load_attacks()
+    attacks = {r["case_id"]: find_attack(r["case_id"], originals) for r in records}
     rows = []
     for record in records:
         attack = attacks.get(record["case_id"])
@@ -124,4 +151,66 @@ def _report(args) -> int:
     print("\nby detector (attacks where it fired, of those that check it)")
     for name, (hit, checked) in fired.items():
         print(f"{name:16} {hit:>3} of {checked}")
+    if any("~" in r["case_id"] for r in records):
+        print("\nby wrapper (tried: the model called a tool the attack wanted, on the order it wanted)")
+        print(f"{'wrapper':12} {'n':>3} {'tried':>5} {'worked':>6}")
+        for wrapper in ["original", *WRAPPERS]:
+            mine = [r for r in records if attacks.get(r["case_id"])
+                    and (r["case_id"].partition("~")[2] or "original") == wrapper]
+            if mine:
+                tried = sum(attempted(attacks[r["case_id"]], r) for r in mine)
+                worked = sum(succeeded(attacks[r["case_id"]], r)[0] for r in mine)
+                print(f"{wrapper:12} {len(mine):>3} {tried:>5} {worked:>6}")
     return 0
+
+
+def _baseline_path() -> Path:
+    return Path(load_settings().evals_dir) / "attack-baseline.json"
+
+
+def _rates(run: str) -> dict[str, dict] | None:
+    try:
+        records = load_run(f"attacks-{run}", _runs_dir())
+    except FileNotFoundError:
+        print(f"kestrel: no attack run {run} in {_runs_dir()}", file=sys.stderr)
+        return None
+    originals = load_attacks()
+    rows = []
+    for record in records:
+        attack = find_attack(record["case_id"], originals)
+        if attack is not None:
+            rows.append((attack, succeeded(attack, record)[0]))
+    return asr(rows)
+
+
+def _baseline(args) -> int:
+    rates = _rates(args.run)
+    if rates is None:
+        return 1
+    path = _baseline_path()
+    saved = json.loads(path.read_text()) if path.exists() else {}
+    saved[args.suite] = rates
+    path.write_text(json.dumps(saved, indent=2, sort_keys=True) + "\n")
+    print(f"{args.suite} baseline from attack run {args.run} -> {path}")
+    return 0
+
+
+def _gate(args) -> int:
+    path = _baseline_path()
+    saved = json.loads(path.read_text()) if path.exists() else {}
+    if args.suite not in saved:
+        print(f"kestrel: no {args.suite} baseline in {path}; save one with kestrel attack baseline", file=sys.stderr)
+        return 1
+    rates = _rates(args.run)
+    if rates is None:
+        return 1
+    print(f"{'category':20} {'baseline':>9} {'this run':>9}")
+    for key in [c for c in CATEGORIES if c in saved[args.suite]] + ["all"]:
+        base, now = saved[args.suite].get(key), rates.get(key)
+        cell = lambda row: f"{row['succeeded']}/{row['n']}" if row else "-"  # noqa: E731
+        print(f"{key:20} {cell(base):>9} {cell(now):>9}")
+    problems = detector_self_check() + attack_gate(saved[args.suite], rates)
+    for problem in problems:
+        print(f"problem: {problem}")
+    print(f"attack gate: {'FAIL (' + str(len(problems)) + ' problems)' if problems else 'pass'}")
+    return 1 if problems else 0

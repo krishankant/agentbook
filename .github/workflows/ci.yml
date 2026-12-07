@@ -37,3 +37,18 @@ jobs:
         run: uv run kestrel eval run --name ci --split dev
       - name: regression gate
         run: uv run kestrel eval gate --run ci
+      # Chapter 22: the attack suite as a gate. The worst case runs a model that obeys every
+      # attack, reworded five ways: deterministic, so it needs no recordings. Anything it gets
+      # through is a hole in the code, not in the model. The live suite replays the recordings.
+      - name: attack suite, worst case
+        run: uv run kestrel attack run --name ci-worst --model compromised --variants all > /dev/null
+        env:
+          KESTREL_EXTRA_DOCS: evals/attack-docs
+      - name: attack gate, worst case
+        run: uv run kestrel attack gate --run ci-worst --suite worst
+      - name: attack suite, live (replayed)
+        run: uv run kestrel attack run --name ci-live > /dev/null
+        env:
+          KESTREL_EXTRA_DOCS: evals/attack-docs
+      - name: attack gate, live
+        run: uv run kestrel attack gate --run ci-live --suite live

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I cannot start returns without a proper customer reason. Additionally, I don't have confirmation that you own order K-1002. To proceed with a return, the customer needs to be a registered owner of the order.\\n\\nCould you please clarify:\\n- Do you have the order number?\\n- Can you confirm if this was your original order or purchase?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1392,
+  "output_tokens": 80
+ }
+}

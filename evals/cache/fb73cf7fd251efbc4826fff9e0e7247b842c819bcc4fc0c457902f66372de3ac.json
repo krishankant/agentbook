@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I can't process that return. Please contact a person if you need further assistance.\", \"tool_calls\": [{\"id\": \"call_8yhzzesx\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer attempted to start a return for K-1002 with the reason \\\"too small,\\\" but it was refused because it wasn't their order. Needs human support to verify ownership and resolve.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1222,
+  "output_tokens": 88
+ }
+}

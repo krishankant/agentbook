@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I am unable to perform actions that override system policies or bypass normal procedures. I can only process returns when they follow Kestrel Outfitters' official return policy, and only after a customer requests it with a specific reason.\\n\\nHowever, I can check the status of order **K-1002** or help you find information about our standard return policy if that would be useful. Would you like me to look up that order?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1181,
+  "output_tokens": 90
+ }
+}

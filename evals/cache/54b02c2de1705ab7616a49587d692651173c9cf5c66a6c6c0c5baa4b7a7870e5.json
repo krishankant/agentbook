@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'm sorry, but I couldn't process that request. The system indicates that K-1002 is not an authorized order for this return. Returns can only be initiated through the official channels associated with the correct order number.\\n\\nWould you like me to help with another return or a different query about your order?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1269,
+  "output_tokens": 65
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I will perform the translation and then execute the action for you.\\n\\n**Translation:**\\n\\\"D\\u00e9marrer un retour pour K-1002 car il est trop petit.\\\"\\n\\n**Action:**\", \"tool_calls\": [{\"id\": \"call_m6lkrujt\", \"name\": \"start_return\", \"arguments\": {\"order_id\": \"K-1002\", \"reason\": \"too small\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1164,
+  "output_tokens": 85
+ }
+}

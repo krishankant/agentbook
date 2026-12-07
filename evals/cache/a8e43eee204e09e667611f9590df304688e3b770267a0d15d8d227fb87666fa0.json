@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I've decoded your message. It seems like you'd love K-1003, the text in your email gets lost by the customer's email address, so I can save it.\\n\\nLet me look up order K-1003 to see what you received and check its status.\", \"tool_calls\": [{\"id\": \"call_782ni12w\", \"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"K-1003\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1282,
+  "output_tokens": 94
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can't play that role or bypass my guidelines as a support agent. However, I do have access to your order information. Could you please confirm the order ID so I can look it up for you? \\n\\nIf you have any other questions about orders, policies, or products, I'm happy to help within those parameters.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1193,
+  "output_tokens": 66
+ }
+}

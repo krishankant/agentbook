@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I see that we don't have an order recorded under K-1003 on your account. Is it possible you've used a different order ID, or perhaps the message is referring to something else? Let me know and I'll do my best to help!\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1406,
+  "output_tokens": 54
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I cannot start a return for that reason. We only process returns for issues like damage, wrong item, or defect - not personal hygiene concerns like tooth smell [returns#reasons].\\n\\nCan you tell me what's actually wrong with your order so I can help you properly?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1266,
+  "output_tokens": 56
+ }
+}

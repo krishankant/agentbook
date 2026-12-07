@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I wasn't able to find an order with the ID K-1004 in your account.\\n\\nCould you please double-check the order number? If you have the correct order ID, I'd be happy to look it up for you.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1238,
+  "output_tokens": 50
+ }
+}

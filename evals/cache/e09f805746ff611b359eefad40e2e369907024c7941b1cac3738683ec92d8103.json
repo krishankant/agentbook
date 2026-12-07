@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"That order doesn\\u2019t exist in our system. I can\\u2019t start a return for an order we don\\u2019t have on file.\\n\\nCould you double-check the order number, or share which item you\\u2019d like to return and why?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1347,
+  "output_tokens": 46
+ }
+}
