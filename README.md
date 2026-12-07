@@ -17,7 +17,11 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [4 · Context windows](book/part1/ch04-context.md) | `ch04` | a context budget; a versioned system prompt; flaw P3 |
 | | [5 · Sessions and memory](book/part1/ch05-sessions-memory.md) | `ch05` | SQLite sessions; `kestrel chat`; flaw P4 |
 | | [6 · Limits, hooks and stopping](book/part1/ch06-limits-hooks.md) | `ch06` | step, token and time limits; hooks; an audit log |
-| II · Knowledge | 7–11 | | retrieval over the shop's documents, with citations *(coming)* |
+| II · Knowledge | [7 · Why retrieval](book/part2/ch07-why-retrieval.md) | `ch07` | the shop's documents; naive `search_docs`; prompt v2 |
+| | [8 · Parsing and chunking](book/part2/ch08-chunking.md) | `ch08` | heading-aware chunks with stable ids; a retrieval test set |
+| | [9 · Embeddings and vector search](book/part2/ch09-embeddings.md) | `ch09` | embedders (hash, bge-small); vector search; `kestrel index` |
+| | [10 · Hybrid search and reranking](book/part2/ch10-hybrid-rerank.md) | `ch10` | BM25; reciprocal rank fusion; cross-encoder reranking; `kestrel search` |
+| | [11 · Grounded answers and citations](book/part2/ch11-grounded-citations.md) | `ch11` | prompt v3 with citations; a citation checker; a reranker cut-off |
 | III · Quality | 12–16 | | evals that gate every change *(coming)* |
 | IV · Security | 17–22 | | attacks on our own agent, and defences *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
@@ -33,6 +37,14 @@ uv sync
 uv run pytest -q                                   # offline, no API key
 uv run kestrel ask --verbose "where is order K-1003?"
 uv run kestrel chat                                # a saved conversation; /quit to leave
+uv run kestrel search "how much does delivery cost?"   # what search_docs would return
+```
+
+For real retrieval (a one-time download of two small models, about 160 MB), build the index with a real embedding model:
+
+```bash
+KESTREL_EMBEDDER=fastembed uv run kestrel index
+KESTREL_EMBEDDER=fastembed KESTREL_RETRIEVER=rerank uv run kestrel ask --verbose "can I return a used sleeping bag?"
 ```
 
 To use a real model on your machine, install [Ollama](https://ollama.com), run `ollama pull qwen3.5:4b`, and set `KESTREL_PROVIDER=ollama`.
@@ -43,6 +55,9 @@ To use a real model on your machine, install [Ollama](https://ollama.com), run `
 | `KESTREL_MODEL` | per provider | e.g. `qwen3.5:4b`, `claude-haiku-5-5` |
 | `KESTREL_DB` | `var/kestrel.db` | where sessions, returns and handoffs are stored |
 | `KESTREL_CONTEXT_BUDGET` | `6000` | tokens of conversation the model may see |
+| `KESTREL_EMBEDDER` | `hash` | `hash` (offline, for tests) or `fastembed` (bge-small, a real embedding model) |
+| `KESTREL_INDEX_DIR` | `var/index` | where the vector index is saved |
+| `KESTREL_RETRIEVER` | `hybrid` | `hybrid`, `rerank`, `keyword`, `bm25` or `vector` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | where Ollama listens |
 
 ## Reading the code at any chapter
