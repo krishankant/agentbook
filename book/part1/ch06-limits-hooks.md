@@ -45,7 +45,7 @@ Every run of the loop is bounded in four ways:
 
 1. **Steps:** how many times the model may be called. Catches loops: a model repeating the same tool call, two tools bouncing between each other, a model that never feels "done".
 2. **Tokens:** how many tokens may be read and written across the whole run. This is the cost limit: a step limit alone allows eight enormous steps.
-3. **Time:** how long the whole run may take on the clock. A customer will not wait three minutes, and a server cannot hold a request open forever.
+3. **Time:** how long the run may go on starting new steps. A customer will not wait three minutes, and a server cannot hold a request open forever. Because it is checked between steps, it cannot interrupt a step already under way: a single slow model call is bounded instead by the adapter's own timeout (120 seconds, chapter 1), so the worst case is `max_seconds` plus one call. Part V puts a deadline on the whole request and passes what is left of it to each call.
 4. **Failures:** what happens when the model itself fails. One bad call should give the customer a polite "try again", not a stack trace.
 
 Where they are checked matters. Kestrel checks the first three **between steps**, never in the middle of one: a run is never stopped after the model has asked for a tool but before the tool's result is recorded, so a saved transcript never contains a tool call without its result (chapter 4's rule).
