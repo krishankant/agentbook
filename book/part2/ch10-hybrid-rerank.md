@@ -288,9 +288,9 @@ uv run pytest -q
 ```
 
 ```
-........................................................................ [ 93%]
-..........                                                               [100%]
-154 passed in 0.89s
+........................................................................ [ 92%]
+...........                                                              [100%]
+155 passed in 0.73s
 ```
 
 New tests pin the S-stemmer on its edge cases ("gas", "glass", "shoes", "batteries"). For BM25 they check that a rare term outranks a common one, that a short passage beats a long one with the same match, that "cost" matches "costs", and that empty, stopword-only and unknown queries return nothing. RRF is checked against hand-computed values (`1/61 + 1/62` for an item ranked first and second). Hybrid search must include items found by only one retriever. Reranking must reorder by the reranker's scores (using a fake reranker) and ask the base retriever for 10 candidates, and a missing cross-encoder must give `ModelUnavailable`. The setting is validated. Every `KESTREL_RETRIEVER` value must build the right retriever *without* loading any model, and `kestrel search` must print its ranking.

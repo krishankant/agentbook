@@ -33,8 +33,11 @@ def load_index(folder: str | Path) -> tuple[list[Chunk], np.ndarray, str] | None
     folder = Path(folder)
     if not (folder / "vectors.npy").exists() or not (folder / "chunks.json").exists():
         return None
-    meta = json.loads((folder / "chunks.json").read_text(encoding="utf-8"))
-    return [Chunk(**c) for c in meta["chunks"]], np.load(folder / "vectors.npy"), meta["fingerprint"]
+    try:
+        meta = json.loads((folder / "chunks.json").read_text(encoding="utf-8"))
+        return [Chunk(**c) for c in meta["chunks"]], np.load(folder / "vectors.npy"), meta["fingerprint"]
+    except (ValueError, KeyError, TypeError, OSError):  # unreadable (e.g. a save cut short): treat as missing
+        return None
 
 
 def load_or_build_index(folder: str | Path, chunks: list[Chunk], embedder: Embedder) -> tuple[np.ndarray, bool]:
