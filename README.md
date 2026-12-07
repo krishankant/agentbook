@@ -1,3 +1,63 @@
 # agentbook
 
-From API call to production: building an AI agent — the book and its app.
+**From API call to production: building an AI agent.** One book, one app. You start from a single call to a language model and end with a support agent for a made-up outdoor-gear shop, Kestrel Outfitters, running on Google Cloud Run: evaluated, attacked and hardened, traced, rate-limited and released in small steps.
+
+The book is for someone who has called an LLM API and now has to ship an agent to real users. Every chapter explains the idea in general terms first, shows it in a real, publicly reported incident with a link to the source, and then builds it into the app with the exact commands and their real output.
+
+No agent or RAG framework: the official model SDKs and the Python standard library, plus a few focused libraries introduced when needed.
+
+## Chapters
+
+| Part | Chapter | Tag | The app gains |
+| --- | --- | --- | --- |
+| 0 · Start | [0 · What you'll build](book/part0/ch00-what-you-build.md) | `ch00` | the repository and the book |
+| | [1 · From one API call to an app](book/part0/ch01-from-api-call-to-app.md) | `ch01` | one model interface; fake, Anthropic, OpenAI and Ollama adapters; `kestrel ask` |
+| I · The agent | [2 · The agent loop](book/part1/ch02-agent-loop.md) | `ch02` | the loop; the shop's data; `lookup_order` |
+| | [3 · Tools and schemas](book/part1/ch03-tools.md) | `ch03` | a tool registry; four store tools; flaws P1, P2 |
+| | [4 · Context windows](book/part1/ch04-context.md) | `ch04` | a context budget; a versioned system prompt; flaw P3 |
+| | [5 · Sessions and memory](book/part1/ch05-sessions-memory.md) | `ch05` | SQLite sessions; `kestrel chat`; flaw P4 |
+| | [6 · Limits, hooks and stopping](book/part1/ch06-limits-hooks.md) | `ch06` | step, token and time limits; hooks; an audit log |
+| II · Knowledge | 7–11 | | retrieval over the shop's documents, with citations *(coming)* |
+| III · Quality | 12–16 | | evals that gate every change *(coming)* |
+| IV · Security | 17–22 | | attacks on our own agent, and defences *(coming)* |
+| V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
+
+The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if needed).
+
+```bash
+uv sync
+uv run pytest -q                                   # offline, no API key
+uv run kestrel ask --verbose "where is order K-1003?"
+uv run kestrel chat                                # a saved conversation; /quit to leave
+```
+
+To use a real model on your machine, install [Ollama](https://ollama.com), run `ollama pull qwen3.5:4b`, and set `KESTREL_PROVIDER=ollama`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `KESTREL_PROVIDER` | `fake` | `fake`, `ollama`, `anthropic` or `openai` |
+| `KESTREL_MODEL` | per provider | e.g. `qwen3.5:4b`, `claude-haiku-5-5` |
+| `KESTREL_DB` | `var/kestrel.db` | where sessions, returns and handoffs are stored |
+| `KESTREL_CONTEXT_BUDGET` | `6000` | tokens of conversation the model may see |
+| `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | where Ollama listens |
+
+## Reading the code at any chapter
+
+Each chapter ends with a git tag. The tags never move.
+
+```bash
+git checkout ch03
+uv sync && uv run pytest -q
+```
+
+## Building the book
+
+```bash
+uv run --with "mkdocs>=1.6,<2" --with "mkdocs-material>=9.5,<10" mkdocs serve   # read it locally
+uv run python tools/check_links.py book/                                        # every external link answers
+uv run python tools/check_listings.py book/part1/ch03-tools.md ch03             # listings match the tag
+```
