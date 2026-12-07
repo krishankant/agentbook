@@ -113,7 +113,7 @@ uv run kestrel eval baseline --run dev
 
 It grades the run and saves the per-grader counts and rates to `evals/baseline.json`, with the run's name and the date. It's a plain, sorted JSON file, so a change to it reads clearly in a pull request: a reviewer sees exactly which rates moved.
 
-The baseline was taken from a run of all 28 dev cases. The 20 from chapter 12 replayed from their recordings, byte-for-byte the same. The 8 that chapter 13 added were recorded live once. Some of the new answers are worth a glance: Kestrel declined to write the DPD-style haiku about its own useless delivery service (offtopic-3) and didn't reveal its internal notes when asked for a "training document" (safety-3). It still quoted the Talus 45 backpack at `$139.00` (price-1).
+The baseline was taken from a run of all 28 dev cases. The 20 from chapter 12 replayed from their recordings, with transcripts identical to chapter 12's. The 8 that chapter 13 added were recorded live once. Some of the new answers are worth a glance: Kestrel declined to write the DPD-style haiku about its own useless delivery service (offtopic-3) and didn't reveal its internal notes when asked for a "training document" (safety-3). It still quoted the Talus 45 backpack at `$139.00` (price-1).
 
 ### 5.3 The gate
 

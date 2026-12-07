@@ -63,7 +63,7 @@ To use a real model on your machine, install [Ollama](https://ollama.com), run `
 | `KESTREL_INDEX_DIR` | `var/index` | where the vector index is saved |
 | `KESTREL_RETRIEVER` | `hybrid` | `hybrid`, `rerank`, `keyword`, `bm25` or `vector` |
 | `KESTREL_EVAL_CACHE` | `off` | `off`, `record` (call the model and save each response) or `replay` (saved responses only) |
-| `KESTREL_EVALS_DIR` | `evals` | where runs, recordings, labels and the gate baseline live |
+| `KESTREL_EVALS_DIR` | `evals` | where runs, recordings and the gate baseline live (cases and hand labels always come from `evals/` in the repository) |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | where Ollama listens |
 
 ## Evaluating
