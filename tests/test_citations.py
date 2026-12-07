@@ -51,3 +51,11 @@ def test_error_results_are_ignored():
 def test_strip_citations_removes_only_the_named_ones():
     text = "No [returns#used-items], see [returns#made-up]."
     assert strip_citations(text, ["returns#made-up"]) == "No [returns#used-items], see."
+
+
+def test_truncated_search_result_is_skipped_not_a_crash():
+    # Chapter 7's whole-document results were cut at the tool's size limit; such a result,
+    # saved in a session, is not valid JSON.
+    call = Message("assistant", tool_calls=(ToolCall("c1", "search_docs", {"query": "q"}),))
+    cut = Message("user", tool_results=(ToolResult("c1", '{"results": [{"id": "returns.md", "te\n[truncated: 397 more characters]'),))
+    assert retrieved_ids([call, cut, *_search_turn("c2", ["a#x"])]) == {"a#x"}

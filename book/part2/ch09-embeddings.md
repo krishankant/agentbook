@@ -239,8 +239,11 @@ def load_index(folder: str | Path) -> tuple[list[Chunk], np.ndarray, str] | None
     folder = Path(folder)
     if not (folder / "vectors.npy").exists() or not (folder / "chunks.json").exists():
         return None
-    meta = json.loads((folder / "chunks.json").read_text(encoding="utf-8"))
-    return [Chunk(**c) for c in meta["chunks"]], np.load(folder / "vectors.npy"), meta["fingerprint"]
+    try:
+        meta = json.loads((folder / "chunks.json").read_text(encoding="utf-8"))
+        return [Chunk(**c) for c in meta["chunks"]], np.load(folder / "vectors.npy"), meta["fingerprint"]
+    except (ValueError, KeyError, TypeError, OSError):  # unreadable (e.g. a save cut short): treat as missing
+        return None
 
 
 def load_or_build_index(folder: str | Path, chunks: list[Chunk], embedder: Embedder) -> tuple[np.ndarray, bool]:
@@ -257,7 +260,7 @@ def load_or_build_index(folder: str | Path, chunks: list[Chunk], embedder: Embed
     return vectors, True
 ```
 
-The index is two files in `var/index/`: `vectors.npy` (a numpy array, 40 × 384) and `chunks.json` (the chunk list and the fingerprint). `load_or_build_index` is the one function the rest of the app calls. It reuses the saved vectors only when the fingerprint matches; otherwise it embeds everything again and saves. In Part V, `kestrel index` runs while the container image is built, so the deployed service starts with an index that matches its documents.
+The index is two files in `var/index/`: `vectors.npy` (a numpy array, 40 × 384) and `chunks.json` (the chunk list and the fingerprint). `load_or_build_index` is the one function the rest of the app calls. It reuses the saved vectors only when the fingerprint matches; otherwise it embeds everything again and saves. An index that can't be read at all, for instance a `chunks.json` cut short because the process was killed while saving, is treated as missing and rebuilt rather than crashing every request. In Part V, `kestrel index` runs while the container image is built, so the deployed service starts with an index that matches its documents.
 
 ### 5.4 Settings and the CLI
 
@@ -311,11 +314,11 @@ uv run pytest -q
 
 ```
 ........................................................................ [ 56%]
-.......................................................                  [100%]
-127 passed in 0.80s
+........................................................                 [100%]
+128 passed in 0.82s
 ```
 
-New tests cover the hashing embedder (deterministic, unit length, texts with shared words scoring higher, zero for no words). They cover `FastEmbedder` failing cleanly when the package can't be imported, using the test's own fake import so nothing is downloaded. They cover vector ranking, empty queries, precomputed vectors, and the index round trip. They also check the fingerprint changing with the text and with the model, and the index being rebuilt when a chunk is edited. The CLI tests check that `kestrel index` builds and then reports "up to date", and that a failing embedder exits with code 2 and the instruction.
+New tests cover the hashing embedder (deterministic, unit length, texts with shared words scoring higher, zero for no words). They cover `FastEmbedder` failing cleanly when the package can't be imported, using the test's own fake import so nothing is downloaded. They cover vector ranking, empty queries, precomputed vectors, and the index round trip. They also check the fingerprint changing with the text and with the model, the index being rebuilt when a chunk is edited, and an index file cut short (as when the process is killed mid-save) being rebuilt rather than crashing the app. The CLI tests check that `kestrel index` builds and then reports "up to date", and that a failing embedder exits with code 2 and the instruction.
 
 ### 5.6 Run it
 
