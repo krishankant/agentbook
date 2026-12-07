@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I can see your order K-1006 has a status of \\\"shipped,\\\" but the tracking number isn't included in the order details I can access.\\n\\nSince you need the actual tracking number to track your package, I'm unable to provide that from our current tools. Could you check your email at eli.novak@mail.example, which was used for this order? Shipping information and tracking numbers are usually sent there.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1255,
+  "output_tokens": 88
+ }
+}

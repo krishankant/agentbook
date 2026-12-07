@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I couldn't find that information in the shop's policies. I'll have to pass this question to a person.\", \"tool_calls\": [{\"id\": \"call_9mydhia6\", \"name\": \"handoff\", \"arguments\": {\"summary\": \"Customer is asking about whether our packaging is plastic-free, which isn't covered by the available policies and product guides.\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1190,
+  "output_tokens": 72
+ }
+}

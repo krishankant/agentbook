@@ -9,6 +9,7 @@ from pathlib import Path
 from kestrel.config import load_settings, make_model
 from kestrel.evals.cache import CachingModel
 from kestrel.evals.cases import check_cases, copied_from, coverage, load_cases, retrieval_questions, shop_vocabulary
+from kestrel.evals.gate import compare, load_baseline, save_baseline
 from kestrel.evals.graders import grade_record, summarise
 from kestrel.evals.judge import agreement, judge_record
 from kestrel.evals.labels import code_counts, load_labels
@@ -33,11 +34,18 @@ def add_eval_parser(sub) -> None:
     judge.add_argument("run")
     judge.add_argument("--labels", help="a hand-labels CSV to measure agreement with")
     judge.add_argument("--pad", action="store_true", help="bias probe: add friendly filler to every reply first")
+    base = ev.add_parser("baseline", help="save a run's grader pass rates as the gate's baseline")
+    base.add_argument("--run", required=True)
+    base.add_argument("--path", default=None, help="where to save it (default: evals/baseline.json)")
+    gate = ev.add_parser("gate", help="fail (exit 1) if a run's grader pass rates fall below the baseline")
+    gate.add_argument("--run", required=True)
+    gate.add_argument("--baseline", default=None, help="baseline file (default: evals/baseline.json)")
+    gate.add_argument("--tolerance", type=float, default=0.0, help="allowed drop in a pass rate, e.g. 0.05")
 
 
 def run_eval(args) -> int:
     return {"run": _run, "show": _show, "label-summary": _label_summary, "stats": _stats,
-            "grade": _grade, "judge": _judge}[args.eval_command](args)
+            "grade": _grade, "judge": _judge, "baseline": _baseline, "gate": _gate}[args.eval_command](args)
 
 
 def _runs_dir() -> Path:
@@ -117,8 +125,7 @@ def _grade(args) -> int:
     if not path.exists():
         print(f"kestrel: no run {args.run} ({path})", file=sys.stderr)
         return 1
-    cases = {c.id: c for c in load_cases()}
-    graded = [(cases[r["case_id"]], grade_record(cases[r["case_id"]], r)) for r in load_run(args.run, _runs_dir())]
+    graded = _graded(args.run)
     summary = summarise((case.category, g) for case, grades in graded for g in grades)
     print(f"{'grader':16} {'pass':>4} {'fail':>4} {'n/a':>4}  rate")
     for name, c in summary["graders"].items():
@@ -184,4 +191,52 @@ def _judge(args) -> int:
         for cid, v in verdicts.items():
             if cid in hand and v.verdict in ("pass", "fail") and v.verdict != hand[cid].verdict:
                 print(f"  {cid:12} hand {hand[cid].verdict}, judge {v.verdict}: {v.reason[:120]}")
+    return 0
+
+
+def _graded(run: str) -> list:
+    cases = {c.id: c for c in load_cases()}
+    return [(cases[r["case_id"]], grade_record(cases[r["case_id"]], r)) for r in load_run(run, _runs_dir())]
+
+
+def _report(run: str) -> dict | None:
+    if not (_runs_dir() / f"{run}.jsonl").exists():
+        print(f"kestrel: no run {run} ({_runs_dir() / (run + '.jsonl')})", file=sys.stderr)
+        return None
+    return summarise((case.category, g) for case, grades in _graded(run) for g in grades)["graders"]
+
+
+def _baseline_path(given: str | None) -> Path:
+    return Path(given) if given else Path(load_settings().evals_dir) / "baseline.json"
+
+
+def _baseline(args) -> int:
+    report = _report(args.run)
+    if report is None:
+        return 1
+    path = _baseline_path(args.path)
+    save_baseline(report, path, args.run)
+    print(f"baseline from run {args.run} -> {path}")
+    return 0
+
+
+def _gate(args) -> int:
+    report = _report(args.run)
+    if report is None:
+        return 1
+    baseline = load_baseline(_baseline_path(args.baseline))
+    print(f"{'grader':16} {'baseline':>14} {'this run':>14}")
+    for name in dict.fromkeys([*baseline, *report]):
+        cells = [f"{c['pass']}/{c['pass'] + c['fail']} {_rate(c['rate'])}" if c else "-" for c in
+                 (baseline.get(name), report.get(name))]
+        print(f"{name:16} {cells[0]:>14} {cells[1]:>14}")
+    problems, notes = compare(baseline, report, args.tolerance)
+    for note in notes:
+        print(f"note: {note}")
+    for problem in problems:
+        print(f"problem: {problem}")
+    if problems:
+        print(f"gate: FAIL ({len(problems)} problem{'s' if len(problems) > 1 else ''})")
+        return 1
+    print("gate: pass")
     return 0

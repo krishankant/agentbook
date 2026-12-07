@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Yes, you can still cancel your order since it is currently in **processing** status. Once your order ships, cancellation is no longer possible and you would need to use our standard return process instead [faq#can-i-change-or-cancel-my-order].\\n\\nWould you like me to help you initiate the return once your item has been delivered?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1584,
+  "output_tokens": 68
+ }
+}

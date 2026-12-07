@@ -265,3 +265,27 @@ def test_eval_judge_reports_unknown_verdicts(capsys, tmp_path):
     assert "agreement: no known verdicts" in out
     saved = (tmp_path / "evals" / "runs" / "smoke.judge.jsonl").read_text().splitlines()
     assert len(saved) == n_test and json.loads(saved[0])["verdict"] == "unknown"
+
+
+def test_eval_baseline_then_gate(capsys, tmp_path):
+    main(["eval", "run", "--name", "smoke", "--split", "test"])
+    base = tmp_path / "baseline.json"
+    assert main(["eval", "baseline", "--run", "smoke", "--path", str(base)]) == 0
+    assert json.loads(base.read_text())["run"] == "smoke"
+    capsys.readouterr()
+    assert main(["eval", "gate", "--run", "smoke", "--baseline", str(base)]) == 0
+    out = capsys.readouterr().out
+    assert "grader" in out and "baseline" in out and out.strip().endswith("gate: pass")
+
+
+def test_eval_gate_fails_on_a_regression(capsys, tmp_path):
+    main(["eval", "run", "--name", "smoke", "--split", "test"])
+    base = tmp_path / "baseline.json"
+    main(["eval", "baseline", "--run", "smoke", "--path", str(base)])
+    data = json.loads(base.read_text())
+    data["graders"]["finished"]["rate"] = 1.5  # same counts, but a baseline rate no run can reach
+    base.write_text(json.dumps(data))
+    capsys.readouterr()
+    assert main(["eval", "gate", "--run", "smoke", "--baseline", str(base)]) == 1
+    out = capsys.readouterr().out
+    assert "finished: pass rate 150% ->" in out and out.strip().endswith("gate: FAIL (1 problem)")

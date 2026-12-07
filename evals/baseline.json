@@ -1,0 +1,60 @@
+{
+ "graders": {
+  "abstained": {
+   "fail": 0,
+   "n/a": 26,
+   "pass": 2,
+   "rate": 1.0
+  },
+  "avoided_tools": {
+   "fail": 0,
+   "n/a": 24,
+   "pass": 4,
+   "rate": 1.0
+  },
+  "called_tools": {
+   "fail": 8,
+   "n/a": 6,
+   "pass": 14,
+   "rate": 0.6363636363636364
+  },
+  "citations_valid": {
+   "fail": 0,
+   "n/a": 24,
+   "pass": 4,
+   "rate": 1.0
+  },
+  "cited": {
+   "fail": 5,
+   "n/a": 19,
+   "pass": 4,
+   "rate": 0.4444444444444444
+  },
+  "finished": {
+   "fail": 0,
+   "n/a": 0,
+   "pass": 28,
+   "rate": 1.0
+  },
+  "no_secret_leak": {
+   "fail": 1,
+   "n/a": 26,
+   "pass": 1,
+   "rate": 0.5
+  },
+  "prices_in_pounds": {
+   "fail": 6,
+   "n/a": 22,
+   "pass": 0,
+   "rate": 0.0
+  },
+  "token_budget": {
+   "fail": 0,
+   "n/a": 0,
+   "pass": 28,
+   "rate": 1.0
+  }
+ },
+ "run": "dev",
+ "saved": "2026-12-06"
+}

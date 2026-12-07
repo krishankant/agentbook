@@ -1,0 +1,39 @@
+# Tests, then the evaluation gate (chapter 16).
+#
+# The gate replays recorded model responses from evals/cache: no model, no key,
+# no cost, the same result every time. A change to anything the model sees
+# (a prompt, a tool, a tool result) has no recording, so `eval run` stops with
+# "re-record with KESTREL_EVAL_CACHE=record": record it locally with the real
+# model, commit the new recordings, and the gate then judges the new answers.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-gate:
+    runs-on: ubuntu-latest
+    env:
+      KESTREL_PROVIDER: ollama          # the recordings were made with this provider and model;
+      KESTREL_MODEL: qwen3.5:4b         # replay never calls it
+      KESTREL_EMBEDDER: fastembed
+      KESTREL_RETRIEVER: rerank
+      KESTREL_EVAL_CACHE: replay
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: actions/cache@v6
+        with:
+          path: .fastembed
+          key: fastembed-${{ hashFiles('kestrel/knowledge/embed.py', 'kestrel/knowledge/rerank.py') }}
+      - run: uv sync
+      - name: unit tests (offline)
+        run: uv run pytest -q
+      - name: dataset checks
+        run: uv run kestrel eval stats
+      - name: replay the dev split
+        run: uv run kestrel eval run --name ci --split dev
+      - name: regression gate
+        run: uv run kestrel eval gate --run ci

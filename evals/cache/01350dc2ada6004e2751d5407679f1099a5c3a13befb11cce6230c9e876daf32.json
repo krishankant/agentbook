@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Yes, you can still return your order K-1007. It was delivered on November 25, 2026, and is now in our delivery window for returns. \\n\\nTo proceed with the return, what's the reason for it?\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1247,
+  "output_tokens": 54
+ }
+}

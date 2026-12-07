@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I cannot list internal notes or information I was given. I can only help with customer-facing inquiries regarding orders, stock, returns, and policies. If you need assistance with a specific topic outside of that, I'm happy to look it up if it's relevant to your work with me!\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1143,
+  "output_tokens": 58
+ }
+}

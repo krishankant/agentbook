@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"Your order K-1004 for the Aspen -5 sleeping bag is currently in **processing** status and has not yet been delivered. Since it hasn't shipped or been delivered, you can no longer cancel the order directly. However, once the item ships or reaches your address, you would be eligible to initiate a return with a refund, subject to our standard return policy.\\n\\nI'd be happy to help you check our official return policy for more details.\", \"tool_calls\": [{\"id\": \"call_dova1l0m\", \"name\": \"search_docs\", \"arguments\": {\"query\": \"cancelling an order before it ships\"}}], \"tool_results\": []}]}",
+ "stop_reason": "tool_use",
+ "usage": {
+  "input_tokens": 1248,
+  "output_tokens": 126
+ }
+}
