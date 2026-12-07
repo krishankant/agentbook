@@ -1,0 +1,23 @@
+{"question": "How many days do I have to send something back?", "expected": ["returns#return-window"]}
+{"question": "Can I return a sleeping bag I've used once?", "expected": ["returns#used-items", "sleeping-bags#returns"]}
+{"question": "I put my tent up in the living room, can I still return it?", "expected": ["returns#used-items", "tents#before-your-first-trip"]}
+{"question": "When will I get my refund?", "expected": ["returns#refunds"]}
+{"question": "Can I swap my jacket for a bigger size?", "expected": ["returns#exchanges"]}
+{"question": "How long is the warranty on tent poles?", "expected": ["warranty#what-is-covered"]}
+{"question": "I melted my groundsheet next to the stove, is that covered?", "expected": ["warranty#what-is-not-covered"]}
+{"question": "How much does delivery cost?", "expected": ["shipping#delivery-options-and-costs"]}
+{"question": "Can you send gas canisters to Belfast?", "expected": ["shipping#gas-canisters-and-fuel"]}
+{"question": "Can I take my stove fuel on a plane?", "expected": ["stoves#travelling-with-a-stove"]}
+{"question": "How do I wash my sleeping bag?", "expected": ["sleeping-bags#washing"]}
+{"question": "Which size backpack fits a 46 cm back?", "expected": ["sizing#backpack-sizing"]}
+{"question": "Is it safe to cook in my tent porch when it's raining?", "expected": ["stoves#using-a-stove-safely", "tents#condensation"]}
+{"question": "What does the comfort temperature mean?", "expected": ["sleeping-bags#temperature-ratings"]}
+{"question": "My order shows delivered but nothing arrived", "expected": ["shipping#lost-or-damaged-parcels"]}
+{"question": "How do I get my money back?", "expected": ["returns#refunds", "returns#how-to-start-a-return"]}
+{"question": "Water is dripping on the inside of my shelter in the morning, is it broken?", "expected": ["tents#condensation"]}
+{"question": "The clicker that lights my burner has stopped sparking", "expected": ["stoves#igniter-not-working"]}
+{"question": "Can I come and pick my order up in person?", "expected": ["faq#do-you-have-a-shop-i-can-visit"]}
+{"question": "My tent got mouldy after I packed it away wet, will you replace it?", "expected": ["tents#drying-and-storage"]}
+{"question": "Do you ship to France?", "expected": ["shipping#delivery-options-and-costs"]}
+{"question": "Do you sell kayaks?", "expected": []}
+{"question": "What is the weather forecast for Snowdon this weekend?", "expected": []}

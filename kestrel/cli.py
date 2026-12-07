@@ -16,6 +16,7 @@ from kestrel.models.base import ModelError, ModelUnavailable
 from kestrel.prompts import load_prompt
 from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
+from kestrel.knowledge.chunking import chunk_all
 from kestrel.knowledge.docs import load_docs
 from kestrel.knowledge.keyword import KeywordRetriever, Retriever
 from kestrel.tools import search_tool, store_tools
@@ -36,8 +37,9 @@ def build_agent(model, store: Store | None = None, session_id: str = "s-ask", ve
 
 
 def make_retriever() -> Retriever:
-    """Chapter 7's naive retriever: whole documents, scored by shared words."""
-    return KeywordRetriever([(d.path, d.title, d.text) for d in load_docs()])
+    """Keyword search over chunks: each result is one section of a document, not the whole document."""
+    chunks = chunk_all(load_docs())
+    return KeywordRetriever([(c.id, c.heading, c.text) for c in chunks])
 
 
 def _hooks(args, audit_path: Path | None = None) -> Hooks:

@@ -52,3 +52,4 @@ nav:
       - "6 · Limits, hooks and stopping": part1/ch06-limits-hooks.md
   - "Part II — Knowledge":
       - "7 · Why retrieval": part2/ch07-why-retrieval.md
+      - "8 · Parsing and chunking": part2/ch08-chunking.md

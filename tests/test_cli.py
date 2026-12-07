@@ -104,7 +104,8 @@ def test_ask_answers_policy_question_from_docs(capsys, monkeypatch):
     main(["ask", "--verbose", "can I return a sleeping bag I've used once?"])
     out = capsys.readouterr().out
     assert '→ tool search_docs {"query": "can I return a sleeping bag I\'ve used once?"}' in out
-    assert '"id": "sleeping-bags.md"' in out and "hygiene" in out
+    assert '"id": "returns#used-items"' in out and "hygiene" in out
+    assert "[truncated" not in out  # chunks, not whole documents, fit under the result limit
 
 
 def test_cli_uses_system_prompt_v2():
