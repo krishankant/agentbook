@@ -49,3 +49,4 @@ nav:
       - "3 · Tools and schemas": part1/ch03-tools.md
       - "4 · Context windows": part1/ch04-context.md
       - "5 · Sessions and memory": part1/ch05-sessions-memory.md
+      - "6 · Limits, hooks and stopping": part1/ch06-limits-hooks.md

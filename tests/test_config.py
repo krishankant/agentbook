@@ -21,3 +21,13 @@ def test_unknown_provider_raises():
 def test_openai_requires_model():
     with pytest.raises(ModelUnavailable, match="KESTREL_MODEL"):
         make_model(load_settings({"KESTREL_PROVIDER": "openai"}))
+
+
+def test_context_budget_setting():
+    assert load_settings({}).context_budget == 6000
+    assert load_settings({"KESTREL_CONTEXT_BUDGET": "2500"}).context_budget == 2500
+
+
+def test_context_budget_must_be_a_positive_number():
+    with pytest.raises(ValueError, match="KESTREL_CONTEXT_BUDGET"):
+        load_settings({"KESTREL_CONTEXT_BUDGET": "lots"})

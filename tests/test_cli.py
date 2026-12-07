@@ -80,3 +80,20 @@ def test_ask_does_not_touch_the_database(monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
     main(["ask", "hello"])
     assert not (tmp_path / "k.db").exists()
+
+
+def test_allow_flag_denies_other_tools(capsys, monkeypatch):
+    monkeypatch.delenv("KESTREL_PROVIDER", raising=False)
+    main(["ask", "--verbose", "--allow", "lookup_order",
+          "I want to return order K-1002 because the strap broke"])
+    assert "denied by policy: start_return is not allowed here" in capsys.readouterr().out
+
+
+def test_stop_reason_is_shown_when_not_done(capsys, monkeypatch):
+    from kestrel import cli
+    from kestrel.loop import RunResult
+    from kestrel.types import Usage
+    monkeypatch.delenv("KESTREL_PROVIDER", raising=False)
+    monkeypatch.setattr(cli.Agent, "run", lambda self, text, history=(): RunResult("", [], 8, Usage(), "max_steps"))
+    main(["ask", "anything"])
+    assert "[stopped: max_steps after 8 steps]" in capsys.readouterr().out

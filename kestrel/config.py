@@ -18,6 +18,7 @@ class Settings:
     model: str
     db_path: str
     ollama_url: str = "http://localhost:11434/v1"
+    context_budget: int = 6000
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -29,7 +30,17 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         model=env.get("KESTREL_MODEL", "").strip() or DEFAULT_MODELS[provider],
         db_path=env.get("KESTREL_DB", "").strip() or "var/kestrel.db",
         ollama_url=env.get("OLLAMA_BASE_URL", "").strip() or "http://localhost:11434/v1",
+        context_budget=_positive_int(env, "KESTREL_CONTEXT_BUDGET", 6000),
     )
+
+
+def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    if not raw.isdigit() or int(raw) <= 0:
+        raise ValueError(f"{name} must be a positive whole number of tokens, got {raw!r}")
+    return int(raw)
 
 
 def make_model(settings: Settings) -> ChatModel:

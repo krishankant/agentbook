@@ -9,7 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from kestrel.config import load_settings, make_model
+from kestrel.config import Settings, load_settings, make_model
+from kestrel.hooks import Hooks, allow_only, log_to
 from kestrel.loop import Agent
 from kestrel.models.base import ModelError, ModelUnavailable
 from kestrel.prompts import load_prompt
@@ -21,11 +22,29 @@ from kestrel.types import ToolCall, ToolResult
 SYSTEM = load_prompt("system@v1")
 
 
-def build_agent(model, store: Store | None = None, session_id: str = "s-ask", verbose: bool = False) -> Agent:
+def build_agent(model, store: Store | None = None, session_id: str = "s-ask", verbose: bool = False,
+                hooks: Hooks | None = None, settings: Settings | None = None) -> Agent:
     if store is None:  # a one-off question gets a throwaway store
         store = SQLiteStore(Path(tempfile.mkdtemp()) / "ask.db")
+    settings = settings or load_settings()
     return Agent(model, store_tools(Shop.load(), store, session_id), SYSTEM,
+                 context_budget=settings.context_budget, hooks=hooks,
                  on_step=_printer if verbose else (lambda kind, data: None))
+
+
+def _hooks(args, audit_path: Path | None = None) -> Hooks:
+    hooks = Hooks()
+    if args.allow:
+        hooks.before_tool.append(allow_only({n.strip() for n in args.allow.split(",") if n.strip()}))
+    if audit_path is not None:
+        hooks.after_tool.append(log_to(audit_path))
+    return hooks
+
+
+def _show(result) -> str:
+    if result.stopped == "done":
+        return result.text
+    return f"{result.text}\n[stopped: {result.stopped} after {result.steps} steps]".lstrip()
 
 
 def _printer(kind: str, data: object) -> None:
@@ -37,8 +56,9 @@ def _printer(kind: str, data: object) -> None:
 
 
 def _ask(args) -> int:
-    agent = build_agent(make_model(load_settings()), verbose=args.verbose)
-    print(agent.run(args.text).text)
+    settings = load_settings()
+    agent = build_agent(make_model(settings), verbose=args.verbose, hooks=_hooks(args), settings=settings)
+    print(_show(agent.run(args.text)))
     return 0
 
 
@@ -47,7 +67,9 @@ def _chat(args) -> int:
     store = SQLiteStore(settings.db_path)
     session_id = args.session or "s-" + secrets.token_hex(4)
     history = store.load_session(session_id)  # SessionCorrupt is handled in main()
-    agent = build_agent(make_model(settings), store, session_id, verbose=args.verbose)
+    audit = Path(settings.db_path).with_name("audit.jsonl")  # every tool call, next to the database
+    agent = build_agent(make_model(settings), store, session_id, verbose=args.verbose,
+                        hooks=_hooks(args, audit), settings=settings)
     print(f"session {session_id} ({len(history)} earlier messages). Type /quit to leave.")
     while True:
         try:
@@ -61,7 +83,7 @@ def _chat(args) -> int:
         result = agent.run(text, history)
         history = result.messages
         store.save_session(session_id, history)  # save after every turn
-        print(f"kestrel> {result.text}")
+        print(f"kestrel> {_show(result)}")
     return 0
 
 
@@ -70,10 +92,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     ask = sub.add_parser("ask", help="ask one question")
     ask.add_argument("--verbose", action="store_true", help="print each tool call and result")
+    ask.add_argument("--allow", help="comma-separated tool names; every other tool is denied")
     ask.add_argument("text")
     chat = sub.add_parser("chat", help="have a conversation that is saved between runs")
     chat.add_argument("--session", help="continue an earlier session by its id")
     chat.add_argument("--verbose", action="store_true", help="print each tool call and result")
+    chat.add_argument("--allow", help="comma-separated tool names; every other tool is denied")
     args = parser.parse_args(argv)
 
     try:

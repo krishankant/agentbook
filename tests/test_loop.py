@@ -66,3 +66,53 @@ def test_model_sees_fitted_history_but_transcript_is_full():
     result = Agent(Recording(), order_tool(), "sys", context_budget=200).run("hello", old)
     assert seen[0] == [Message("user", text="hello")]
     assert result.messages[:2] == old
+
+
+def _forever():
+    call = ModelResponse(Message("assistant", tool_calls=(ToolCall("c", "lookup_order", {"order_id": "K-1001"}),)),
+                         "tool_use", Usage(1000, 1000))
+    return FakeModel(script=[call] * 50)
+
+
+def test_token_budget_stops():
+    result = Agent(_forever(), order_tool(), "sys", max_steps=50, max_total_tokens=5000).run("x")
+    assert result.stopped == "token_budget" and result.steps == 3 and result.usage.total == 6000
+
+
+def test_time_limit_stops():
+    ticks = iter(range(0, 1000, 10))  # every clock reading is 10 seconds after the last
+    result = Agent(_forever(), order_tool(), "sys", max_steps=50, max_seconds=25,
+                   clock=lambda: next(ticks)).run("x")
+    assert result.stopped == "time_limit" and result.steps == 2
+
+
+def test_model_error_returns_safe_text():
+    from kestrel.models.base import ModelError
+
+    class Broken(FakeModel):
+        def complete(self, system, messages, tools):
+            raise ModelError("upstream 500")
+
+    result = Agent(Broken(), order_tool(), "sys").run("hello")
+    assert result.stopped == "model_error"
+    assert result.text == "Sorry — I can't answer right now. Please try again."
+    assert result.messages[-1] == Message("user", text="hello")
+
+
+def test_model_unavailable_is_not_swallowed():
+    import pytest
+    from kestrel.models.base import ModelUnavailable
+
+    class Down(FakeModel):
+        def complete(self, system, messages, tools):
+            raise ModelUnavailable("start ollama")
+
+    with pytest.raises(ModelUnavailable):
+        Agent(Down(), order_tool(), "sys").run("hello")
+
+
+def test_max_steps_returns_partial_transcript():
+    result = Agent(_forever(), order_tool(), "sys", max_steps=2, max_total_tokens=10**9).run("x")
+    assert result.stopped == "max_steps"
+    assert len(result.messages) == 5  # user, (call, result) x 2
+    assert all(r.tool_call_id == "c" for m in result.messages for r in m.tool_results)

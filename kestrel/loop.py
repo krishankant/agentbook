@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from kestrel.context import fit_history
-from kestrel.models.base import ChatModel
+from kestrel.hooks import Hooks
+from kestrel.models.base import ChatModel, ModelError, ModelUnavailable
 from kestrel.tools import ToolRegistry
-from kestrel.types import Message, Usage
+from kestrel.types import Message, ToolResult, Usage
+
+SAFE_APOLOGY = "Sorry — I can't answer right now. Please try again."
 
 
 @dataclass
@@ -17,7 +21,7 @@ class RunResult:
     messages: list[Message]   # the whole transcript, history included
     steps: int                # how many times the model was called
     usage: Usage              # tokens used across all steps
-    stopped: str              # "done", or why the loop was stopped
+    stopped: str              # done | max_steps | token_budget | time_limit | model_error
 
 
 @dataclass
@@ -25,26 +29,53 @@ class Agent:
     model: ChatModel
     tools: ToolRegistry
     system: str
-    max_steps: int = 8
-    context_budget: int = 6000  # tokens of conversation the model may see
+    max_steps: int = 8                # model calls per run
+    context_budget: int = 6000        # tokens of conversation the model may see
+    max_total_tokens: int = 50_000    # tokens read + written across the run
+    max_seconds: float = 60.0         # wall-clock time for the run
+    hooks: Hooks | None = None
     on_step: Callable[[str, object], None] = field(default=lambda kind, data: None)
+    clock: Callable[[], float] = time.monotonic
 
     def run(self, user_text: str, history: Sequence[Message] = ()) -> RunResult:
         messages = [*history, Message(role="user", text=user_text)]
         usage = Usage()
-        for step in range(1, self.max_steps + 1):
+        started = self.clock()
+        steps = 0
+        while True:
+            # Limits are checked here, between whole steps, so the transcript
+            # never ends with a tool call that has no result.
+            if steps >= self.max_steps:
+                return RunResult("", messages, steps, usage, "max_steps")
+            if usage.total > self.max_total_tokens:
+                return RunResult("", messages, steps, usage, "token_budget")
+            if self.clock() - started > self.max_seconds:
+                return RunResult("", messages, steps, usage, "time_limit")
+
             visible = fit_history(messages, self.context_budget)  # the model sees a window...
-            response = self.model.complete(self.system, visible, self.tools.specs())
+            try:
+                response = self.model.complete(self.system, visible, self.tools.specs())
+            except ModelUnavailable:
+                raise  # nothing will work until someone fixes the setup: let the caller say how
+            except ModelError:
+                return RunResult(SAFE_APOLOGY, messages, steps, usage, "model_error")
+            steps += 1
             usage = usage + response.usage
             messages.append(response.message)  # ...the transcript keeps everything
             if response.stop_reason != "tool_use" or not response.message.tool_calls:
                 self.on_step("answer", response.message.text)
-                return RunResult(response.message.text, messages, step, usage, "done")
-            results = []
-            for call in response.message.tool_calls:
-                self.on_step("call", call)
-                result = self.tools.run(call)  # never raises: failures are error results
-                self.on_step("result", result)
-                results.append(result)
-            messages.append(Message(role="user", tool_results=tuple(results)))
-        return RunResult("", messages, self.max_steps, usage, "max_steps")
+                return RunResult(response.message.text, messages, steps, usage, "done")
+            messages.append(Message(role="user", tool_results=tuple(
+                self._run_tool(call) for call in response.message.tool_calls)))
+
+    def _run_tool(self, call) -> ToolResult:
+        self.on_step("call", call)
+        hooks = self.hooks or Hooks()
+        decision = hooks.check(call)
+        if decision.allow:
+            result = self.tools.run(call)  # never raises: failures are error results
+        else:
+            result = ToolResult(call.id, f"denied by policy: {decision.reason}", is_error=True)
+        result = hooks.after(call, result)
+        self.on_step("result", result)
+        return result
