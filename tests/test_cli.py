@@ -111,3 +111,20 @@ def test_ask_answers_policy_question_from_docs(capsys, monkeypatch):
 def test_cli_uses_system_prompt_v2():
     from kestrel import cli
     assert "search_docs" in cli.SYSTEM and "STAFF-KESTREL-40" in cli.SYSTEM
+
+
+def test_index_command_builds_then_reports_up_to_date(capsys, tmp_path):
+    assert main(["index"]) == 0
+    first = capsys.readouterr().out
+    assert first.startswith("indexed 40 chunks with hash-256 (256 dims)")
+    assert (tmp_path / "index" / "vectors.npy").exists()
+    assert main(["index"]) == 0
+    assert capsys.readouterr().out.startswith("index up to date: 40 chunks, hash-256")
+
+
+def test_index_command_reports_unavailable_embedder(capsys, monkeypatch):
+    import sys
+    monkeypatch.setenv("KESTREL_EMBEDDER", "fastembed")
+    monkeypatch.setitem(sys.modules, "fastembed", None)
+    assert main(["index"]) == 2
+    assert "KESTREL_EMBEDDER=hash" in capsys.readouterr().err

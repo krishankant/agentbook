@@ -31,3 +31,11 @@ def test_context_budget_setting():
 def test_context_budget_must_be_a_positive_number():
     with pytest.raises(ValueError, match="KESTREL_CONTEXT_BUDGET"):
         load_settings({"KESTREL_CONTEXT_BUDGET": "lots"})
+
+
+def test_settings_embedder_choice():
+    assert load_settings({}).embedder == "hash"
+    assert load_settings({"KESTREL_EMBEDDER": "fastembed"}).embedder == "fastembed"
+    assert load_settings({}).index_dir == "var/index"
+    with pytest.raises(ValueError, match="KESTREL_EMBEDDER"):
+        load_settings({"KESTREL_EMBEDDER": "word2vec"})

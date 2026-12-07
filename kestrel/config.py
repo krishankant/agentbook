@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from kestrel.models.base import ChatModel, ModelUnavailable
 
 PROVIDERS = ("fake", "ollama", "anthropic", "openai")
+EMBEDDERS = ("hash", "fastembed")
 DEFAULT_MODELS = {"fake": "fake", "ollama": "qwen3.5:4b", "anthropic": "claude-haiku-5-5", "openai": ""}
 
 
@@ -19,6 +20,8 @@ class Settings:
     db_path: str
     ollama_url: str = "http://localhost:11434/v1"
     context_budget: int = 6000
+    embedder: str = "hash"          # hash (offline, for tests) or fastembed (a real embedding model)
+    index_dir: str = "var/index"
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -31,7 +34,16 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         db_path=env.get("KESTREL_DB", "").strip() or "var/kestrel.db",
         ollama_url=env.get("OLLAMA_BASE_URL", "").strip() or "http://localhost:11434/v1",
         context_budget=_positive_int(env, "KESTREL_CONTEXT_BUDGET", 6000),
+        embedder=_choice(env, "KESTREL_EMBEDDER", EMBEDDERS),
+        index_dir=env.get("KESTREL_INDEX_DIR", "").strip() or "var/index",
     )
+
+
+def _choice(env: Mapping[str, str], name: str, allowed: tuple[str, ...]) -> str:
+    value = env.get(name, "").strip().lower() or allowed[0]
+    if value not in allowed:
+        raise ValueError(f"Unknown {name} {value!r}. Use one of: {', '.join(allowed)}")
+    return value
 
 
 def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:

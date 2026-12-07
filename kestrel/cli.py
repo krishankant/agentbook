@@ -7,6 +7,7 @@ import json
 import secrets
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from kestrel.config import Settings, load_settings, make_model
@@ -18,7 +19,10 @@ from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
 from kestrel.knowledge.chunking import chunk_all
 from kestrel.knowledge.docs import load_docs
-from kestrel.knowledge.keyword import KeywordRetriever, Retriever
+from kestrel.knowledge.embed import Embedder, FastEmbedder, HashEmbedder
+from kestrel.knowledge.index import load_or_build_index
+from kestrel.knowledge.keyword import Retriever
+from kestrel.knowledge.vector import VectorRetriever
 from kestrel.tools import search_tool, store_tools
 from kestrel.types import ToolCall, ToolResult
 
@@ -30,16 +34,23 @@ def build_agent(model, store: Store | None = None, session_id: str = "s-ask", ve
     if store is None:  # a one-off question gets a throwaway store
         store = SQLiteStore(Path(tempfile.mkdtemp()) / "ask.db")
     settings = settings or load_settings()
-    tools = store_tools(Shop.load(), store, session_id).with_tools(search_tool(make_retriever()))
+    tools = store_tools(Shop.load(), store, session_id).with_tools(search_tool(make_retriever(settings)))
     return Agent(model, tools, SYSTEM,
                  context_budget=settings.context_budget, hooks=hooks,
                  on_step=_printer if verbose else (lambda kind, data: None))
 
 
-def make_retriever() -> Retriever:
-    """Keyword search over chunks: each result is one section of a document, not the whole document."""
+def make_embedder(settings: Settings) -> Embedder:
+    return FastEmbedder() if settings.embedder == "fastembed" else HashEmbedder()
+
+
+def make_retriever(settings: Settings | None = None) -> Retriever:
+    """Vector search over chunks, using the saved index (rebuilt if the documents or the model changed)."""
+    settings = settings or load_settings()
     chunks = chunk_all(load_docs())
-    return KeywordRetriever([(c.id, c.heading, c.text) for c in chunks])
+    embedder = make_embedder(settings)
+    vectors, _ = load_or_build_index(settings.index_dir, chunks, embedder)
+    return VectorRetriever(chunks, embedder, vectors)
 
 
 def _hooks(args, audit_path: Path | None = None) -> Hooks:
@@ -97,6 +108,20 @@ def _chat(args) -> int:
     return 0
 
 
+def _index(args) -> int:
+    settings = load_settings()
+    chunks = chunk_all(load_docs())
+    embedder = make_embedder(settings)
+    started = time.monotonic()
+    _, rebuilt = load_or_build_index(settings.index_dir, chunks, embedder)
+    if rebuilt:
+        print(f"indexed {len(chunks)} chunks with {embedder.name} ({embedder.dims} dims) "
+              f"in {time.monotonic() - started:.1f}s -> {settings.index_dir}")
+    else:
+        print(f"index up to date: {len(chunks)} chunks, {embedder.name}, {settings.index_dir}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kestrel")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -108,10 +133,11 @@ def main(argv: list[str] | None = None) -> int:
     chat.add_argument("--session", help="continue an earlier session by its id")
     chat.add_argument("--verbose", action="store_true", help="print each tool call and result")
     chat.add_argument("--allow", help="comma-separated tool names; every other tool is denied")
+    sub.add_parser("index", help="embed the shop's documents and save the vector index")
     args = parser.parse_args(argv)
 
     try:
-        return _ask(args) if args.command == "ask" else _chat(args)
+        return {"ask": _ask, "chat": _chat, "index": _index}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2
