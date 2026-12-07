@@ -47,3 +47,4 @@ nav:
   - "Part I — The agent":
       - "2 · The agent loop": part1/ch02-agent-loop.md
       - "3 · Tools and schemas": part1/ch03-tools.md
+      - "4 · Context windows": part1/ch04-context.md

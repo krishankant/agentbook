@@ -51,3 +51,17 @@ def test_loop_continues_after_bad_tool_call():
     assert result.stopped == "done"
     errors = [r for m in result.messages for r in m.tool_results if r.is_error]
     assert errors and errors[0].content.startswith("unknown tool: nope")
+
+
+def test_model_sees_fitted_history_but_transcript_is_full():
+    seen = []
+
+    class Recording(FakeModel):
+        def complete(self, system, messages, tools):
+            seen.append(list(messages))
+            return super().complete(system, messages, tools)
+
+    old = [Message("user", text="old question " + "x" * 4000), Message("assistant", text="old answer")]
+    result = Agent(Recording(), order_tool(), "sys", context_budget=200).run("hello", old)
+    assert seen[0] == [Message("user", text="hello")]
+    assert result.messages[:2] == old

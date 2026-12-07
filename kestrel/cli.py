@@ -9,17 +9,12 @@ import sys
 from kestrel.config import load_settings, make_model
 from kestrel.loop import Agent
 from kestrel.models.base import ModelError, ModelUnavailable
+from kestrel.prompts import load_prompt
 from kestrel.shop import Shop
 from kestrel.tools import store_tools
 from kestrel.types import ToolCall, ToolResult
 
-SYSTEM = (
-    "You are Kestrel Outfitters' support assistant. Kestrel sells tents, backpacks, "
-    "sleeping bags, stoves, rain jackets and other camping gear. "
-    "Use the tools to look things up; never guess an order's status or whether something is in stock. "
-    "If a tool returns an error, read it and try again with corrected arguments. "
-    "If you cannot help, use the handoff tool."
-)
+SYSTEM = load_prompt("system@v1")
 
 
 def build_agent(model, verbose: bool = False) -> Agent:
