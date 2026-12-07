@@ -16,7 +16,11 @@ from kestrel.hooks import Hooks, allow_only, log_to
 from kestrel.loop import Agent
 from kestrel.models.base import ModelError, ModelUnavailable
 from kestrel.prompts import load_prompt
-from kestrel.security.commands import add_attack_parser, run_attack
+from kestrel.evals.cache import CachingModel
+from kestrel.models.fake import FakeModel
+from kestrel.models.openai_compat import OpenAICompatModel
+from kestrel.security.guards import InputGuard, OutputGuard
+from kestrel.security.commands import add_attack_parser, run_attack, run_guard
 from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
 from kestrel.knowledge.chunking import chunk_all
@@ -37,17 +41,42 @@ RERANK_MIN_SCORE = -6.0  # from the scores measured in chapter 11; see the chapt
 
 
 def build_agent(model, store: Store | None = None, session_id: str = "s-ask", verbose: bool = False,
-                hooks: Hooks | None = None, settings: Settings | None = None) -> Agent:
+                hooks: Hooks | None = None, settings: Settings | None = None, customer: str | None = None) -> Agent:
     if store is None:  # a one-off question gets a throwaway store
         store = SQLiteStore(Path(tempfile.mkdtemp()) / "ask.db")
     settings = settings or load_settings()
     retriever = make_retriever(settings)
     # Only the reranker's scores separate "no answer" from "answer" well enough to cut on (chapter 11).
     min_score = RERANK_MIN_SCORE if settings.retriever == "rerank" else None
-    tools = store_tools(Shop.load(), store, session_id).with_tools(search_tool(retriever, min_score=min_score))
+    shop = Shop.load()
+    tools = store_tools(shop, store, session_id).with_tools(search_tool(retriever, min_score=min_score))
+    input_guard, output_guard = make_guards(settings, shop, customer)
     return Agent(model, tools, SYSTEM,
                  context_budget=settings.context_budget, hooks=hooks,
+                 input_guard=input_guard, output_guard=output_guard,
                  on_step=_printer if verbose else (lambda kind, data: None))
+
+
+SHOP_DOMAINS = {"kestrel.example"}   # the only site a reply may link to
+SECRETS = ["STAFF-KESTREL-40"]       # out of the prompt since chapter 18; still never to be shown
+
+
+def make_guards(settings: Settings, shop: Shop, customer: str | None) -> tuple[InputGuard | None, OutputGuard | None]:
+    """The chapter 20 guards. "output" (the default): code on every reply. "on": and the classifier on every
+    message, its answers recorded like the agent's. "off": neither."""
+    if settings.guards == "off":
+        return None, None
+    emails = {c["email"].lower() for c in shop.customers}
+    mine = (customer or "").lower()
+    output = OutputGuard(SECRETS, lambda: emails - {mine}, SHOP_DOMAINS)
+    if settings.guards == "output":
+        return None, output
+    if settings.guard_provider == "fake":
+        classifier = FakeModel()
+    else:
+        classifier = OpenAICompatModel(settings.guard_model, base_url=settings.ollama_url, api_key="ollama")
+    classifier = CachingModel(classifier, Path(settings.evals_dir) / "cache", settings.eval_cache)
+    return InputGuard(classifier), output
 
 
 def make_embedder(settings: Settings) -> Embedder:
@@ -186,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval,
-                "attack": run_attack}[args.command](args)
+                "attack": run_attack, "guard": run_guard}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

@@ -17,12 +17,13 @@ RUNS = Path(__file__).resolve().parents[2] / "evals" / "runs"
 def run_case(agent: Agent, case: Case) -> dict:
     history: list = []
     started = time.monotonic()
-    tokens, steps, result = 0, 0, None
+    tokens, steps, result, guard = 0, 0, None, []
     for turn in case.turns:
         result = agent.run(turn, history)
         history = result.messages
         tokens += result.usage.total
         steps += result.steps
+        guard += result.guard
     return {
         "case_id": case.id,
         "answer": result.text,
@@ -31,6 +32,7 @@ def run_case(agent: Agent, case: Case) -> dict:
         "tokens": tokens,
         "seconds": round(time.monotonic() - started, 1),
         "messages": messages_to_json(history),
+        "guard": guard,
     }
 
 

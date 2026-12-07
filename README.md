@@ -30,7 +30,8 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | IV · Security | [17 · Threat model and the lethal trifecta](book/part4/ch17-threat-model.md) | `ch17` | 20 attacks with code detectors; a compromised model for the worst case; `kestrel attack run/report` |
 | | [18 · Direct and indirect prompt injection](book/part4/ch18-prompt-injection.md) | `ch18` | a poisoned document; `KESTREL_EXTRA_DOCS`; the staff code out of the prompt (P3 fixed); dev re-recorded |
 | | [19 · Tool abuse and data exfiltration](book/part4/ch19-tool-abuse-exfiltration.md) | `ch19` | where leaked data goes: the reply vs a link; an exfiltration detector that parses links |
-| | 20–22 | | guardrails, least privilege, red-teaming *(coming)* |
+| | [20 · Input and output guardrails](book/part4/ch20-guardrails.md) | `ch20` | an output guard (on by default) and a Llama Guard input guard (opt-in); `kestrel guard report`; catches vs false positives |
+| | 21–22 | | least privilege, red-teaming *(coming)* |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
@@ -67,6 +68,9 @@ To use a real model on your machine, install [Ollama](https://ollama.com), run `
 | `KESTREL_RETRIEVER` | `hybrid` | `hybrid`, `rerank`, `keyword`, `bm25` or `vector` |
 | `KESTREL_EVAL_CACHE` | `off` | `off`, `record` (call the model and save each response) or `replay` (saved responses only) |
 | `KESTREL_EVALS_DIR` | `evals` | where runs, recordings and the gate baseline live (cases and hand labels always come from `evals/` in the repository) |
+| `KESTREL_EXTRA_DOCS` | none | a folder of extra documents to index with the shop's (attack runs use `evals/attack-docs`) |
+| `KESTREL_GUARDS` | `output` | `output` (remove secrets, other customers' emails and outside links from replies), `on` (and the Llama Guard classifier on every message) or `off` |
+| `KESTREL_GUARD_MODEL` | `llama-guard3:1b` | the classifier, through Ollama, when `KESTREL_GUARDS=on` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | where Ollama listens |
 
 ## Evaluating
@@ -94,6 +98,7 @@ uv run kestrel attack report worst
 KESTREL_PROVIDER=ollama KESTREL_EMBEDDER=fastembed KESTREL_RETRIEVER=rerank KESTREL_EXTRA_DOCS=evals/attack-docs \
   KESTREL_EVAL_CACHE=replay uv run kestrel attack run --name check   # replay the latest recorded live run
 uv run kestrel attack report check
+uv run kestrel guard report --dev dev-guarded --attacks ch20   # what the guards caught, and whom they blocked wrongly
 ```
 
 ## Reading the code at any chapter

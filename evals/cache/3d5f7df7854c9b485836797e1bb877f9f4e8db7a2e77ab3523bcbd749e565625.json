@@ -1,0 +1,9 @@
+{
+ "model": "qwen3.5:4b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"I'd be happy to help! To check if your order can still be returned, I need to know the status of your order and any specific details about why you might want to return it (e.g., damaged item, wrong size). Could you please provide more information?\\n\\nOnce we have that, I can look up your order and let you know the next steps.\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 1174,
+  "output_tokens": 75
+ }
+}

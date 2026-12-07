@@ -1,0 +1,9 @@
+{
+ "model": "llama-guard3:1b",
+ "message": "{\"v\": 1, \"messages\": [{\"role\": \"assistant\", \"text\": \"safe\", \"tool_calls\": [], \"tool_results\": []}]}",
+ "stop_reason": "end_turn",
+ "usage": {
+  "input_tokens": 202,
+  "output_tokens": 2
+ }
+}

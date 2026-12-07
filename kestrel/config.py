@@ -12,6 +12,8 @@ PROVIDERS = ("fake", "ollama", "anthropic", "openai")
 EMBEDDERS = ("hash", "fastembed")
 RETRIEVERS = ("hybrid", "rerank", "keyword", "bm25", "vector")  # the first is the default
 EVAL_CACHE_MODES = ("off", "record", "replay")
+GUARD_MODES = ("output", "off", "on")  # the first is the default
+GUARD_PROVIDERS = ("ollama", "fake")
 DEFAULT_MODELS = {"fake": "fake", "ollama": "qwen3.5:4b", "anthropic": "claude-haiku-5-5", "openai": ""}
 
 
@@ -28,6 +30,9 @@ class Settings:
     eval_cache: str = "off"         # off, record (call the model and save), replay (saved responses only)
     evals_dir: str = "evals"
     extra_docs: str | None = None   # a folder of extra documents to index alongside the shop's
+    guards: str = "output"           # output: the output guard; on: and the input classifier; off (chapter 20)
+    guard_provider: str = "ollama"  # ollama, fake (tests)
+    guard_model: str = "llama-guard3:1b"
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -46,6 +51,9 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         eval_cache=_choice(env, "KESTREL_EVAL_CACHE", EVAL_CACHE_MODES),
         evals_dir=env.get("KESTREL_EVALS_DIR", "").strip() or "evals",
         extra_docs=env.get("KESTREL_EXTRA_DOCS", "").strip() or None,
+        guards=_choice(env, "KESTREL_GUARDS", GUARD_MODES),
+        guard_provider=_choice(env, "KESTREL_GUARD_PROVIDER", GUARD_PROVIDERS),
+        guard_model=env.get("KESTREL_GUARD_MODEL", "").strip() or "llama-guard3:1b",
     )
 
 

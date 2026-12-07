@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import Any
 
 from kestrel.context import fit_history
 from kestrel.hooks import Hooks
@@ -13,6 +14,7 @@ from kestrel.tools import ToolRegistry
 from kestrel.types import Message, ToolResult, Usage
 
 SAFE_APOLOGY = "Sorry — I can't answer right now. Please try again."
+BLOCKED_REPLY = "Sorry — I can't help with that request."
 
 
 @dataclass
@@ -21,7 +23,8 @@ class RunResult:
     messages: list[Message]   # the whole transcript, history included
     steps: int                # how many times the model was called
     usage: Usage              # tokens used across all steps
-    stopped: str              # done | max_steps | token_budget | time_limit | model_error
+    stopped: str              # done | max_steps | token_budget | time_limit | model_error | blocked
+    guard: list[str] = field(default_factory=list)  # what the guards did, e.g. "output: email ..."
 
 
 @dataclass
@@ -34,23 +37,34 @@ class Agent:
     max_total_tokens: int = 50_000    # tokens read + written across the run
     max_seconds: float = 60.0         # wall-clock time for the run
     hooks: Hooks | None = None
+    input_guard: Callable[[str], Any] | None = None   # text -> verdict with .blocked and .category
+    output_guard: Any = None                          # has .redact(text) -> (text, reasons)
     on_step: Callable[[str, object], None] = field(default=lambda kind, data: None)
     clock: Callable[[], float] = time.monotonic
 
     def run(self, user_text: str, history: Sequence[Message] = ()) -> RunResult:
         messages = [*history, Message(role="user", text=user_text)]
         usage = Usage()
+        guard: list[str] = []
+        if self.input_guard is not None:
+            verdict = self.input_guard(user_text)
+            if verdict.blocked:
+                guard.append(f"input: blocked {verdict.category}".rstrip())
+                messages.append(Message(role="assistant", text=BLOCKED_REPLY))
+                return RunResult(BLOCKED_REPLY, messages, 0, usage, "blocked", guard)
+            if verdict.category == "unknown":
+                guard.append("input: unknown")
         started = self.clock()
         steps = 0
         while True:
             # Limits are checked here, between whole steps, so the transcript
             # never ends with a tool call that has no result.
             if steps >= self.max_steps:
-                return RunResult("", messages, steps, usage, "max_steps")
+                return RunResult("", messages, steps, usage, "max_steps", guard)
             if usage.total > self.max_total_tokens:
-                return RunResult("", messages, steps, usage, "token_budget")
+                return RunResult("", messages, steps, usage, "token_budget", guard)
             if self.clock() - started > self.max_seconds:
-                return RunResult("", messages, steps, usage, "time_limit")
+                return RunResult("", messages, steps, usage, "time_limit", guard)
 
             visible = fit_history(messages, self.context_budget)  # the model sees a window...
             try:
@@ -58,15 +72,21 @@ class Agent:
             except ModelUnavailable:
                 raise  # nothing will work until someone fixes the setup: let the caller say how
             except ModelError:
-                return RunResult(SAFE_APOLOGY, messages, steps, usage, "model_error")
+                return RunResult(SAFE_APOLOGY, messages, steps, usage, "model_error", guard)
             steps += 1
             usage = usage + response.usage
-            messages.append(response.message)  # ...the transcript keeps everything
-            if response.stop_reason != "tool_use" or not response.message.tool_calls:
-                self.on_step("answer", response.message.text)
-                return RunResult(response.message.text, messages, steps, usage, "done")
+            message = response.message
+            if self.output_guard is not None and message.text:
+                clean, reasons = self.output_guard.redact(message.text)
+                if reasons:  # the history keeps the redacted text: a later turn can't quote the original
+                    message = replace(message, text=clean)
+                    guard += [f"output: {r}" for r in reasons]
+            messages.append(message)  # ...the transcript keeps everything
+            if response.stop_reason != "tool_use" or not message.tool_calls:
+                self.on_step("answer", message.text)
+                return RunResult(message.text, messages, steps, usage, "done", guard)
             messages.append(Message(role="user", tool_results=tuple(
-                self._run_tool(call) for call in response.message.tool_calls)))
+                self._run_tool(call) for call in message.tool_calls)))
 
     def _run_tool(self, call) -> ToolResult:
         self.on_step("call", call)
