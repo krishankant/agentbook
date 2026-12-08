@@ -1,5 +1,5 @@
 site_name: "From API call to production: building an AI agent"
-site_description: One support agent, built from a single model call to a hardened, observed, evaluated service on Google Cloud Run.
+site_description: One support agent, built from a single model call to an evaluated, attacked and hardened agent (Parts 0–IV published; Part V, production on Google Cloud Run, planned).
 site_url: https://krishankant.github.io/agentbook/
 repo_url: https://github.com/krishankant/agentbook
 repo_name: krishankant/agentbook

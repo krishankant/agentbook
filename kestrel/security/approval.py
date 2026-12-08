@@ -2,17 +2,22 @@
 
 The question is written by code from the tool's arguments, never by the model,
 so an injected instruction can't word the question ("Confirm your free gift?")
-to get a yes for something else.
+to get a yes for something else. The arguments are still text the model chose,
+so they are shown escaped: a control character, an escape sequence or an
+invisible formatting character is displayed as code, never obeyed by the
+terminal, and a long value is shortened.
 """
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable
 
 from kestrel.hooks import BeforeTool, Decision
 from kestrel.types import ToolCall
 
 ACTIONS = frozenset({"start_return"})
+MAX_SHOWN = 200  # characters of one argument shown in a question
 
 
 def confirm_actions(ask: Callable[[str], bool], tools: frozenset[str] = ACTIONS) -> BeforeTool:
@@ -25,8 +30,31 @@ def confirm_actions(ask: Callable[[str], bool], tools: frozenset[str] = ACTIONS)
     return hook
 
 
+def shown(value: object, limit: int = MAX_SHOWN) -> str:
+    """A model-written value made safe to print inside a question.
+
+    Control and formatting characters (escape sequences, carriage returns,
+    newlines, right-to-left overrides, zero-width characters) are written as
+    escapes like \\x1b or \\u202e, and double quotes as \\", so the value can't
+    rewrite the terminal line or close the quotes it is shown in.
+    """
+    text = str(value)
+    extra = len(text) - limit
+    if extra > 0:
+        text = text[:limit]
+    out = []
+    for ch in text:
+        if ch in '"\\':
+            out.append("\\" + ch)
+        elif unicodedata.category(ch).startswith("C"):  # Cc control, Cf format, Co, Cs, Cn
+            out.append(ch.encode("unicode_escape").decode("ascii"))
+        else:
+            out.append(ch)
+    return "".join(out) + (f"… [{extra} more characters]" if extra > 0 else "")
+
+
 def _question(call: ToolCall) -> str:
     if call.name == "start_return":
-        order = str(call.arguments.get("order_id", "")).strip().upper()
-        return f'Start a return for order {order}, reason: "{call.arguments.get("reason", "")}"? [y/N] '
-    return f"Run {call.name} with {call.arguments}? [y/N] "
+        order = shown(str(call.arguments.get("order_id", "")).strip().upper())
+        return f'Start a return for order {order}, reason: "{shown(call.arguments.get("reason", ""))}"? [y/N] '
+    return f"Run {shown(call.name)} with {shown(call.arguments)}? [y/N] "

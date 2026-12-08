@@ -8,7 +8,9 @@
 
 ## 1. The idea in one sentence
 
-**Keyword search is precise about exact terms and blind to meaning, while vector search understands meaning and is fuzzy about exact terms, so production retrieval usually runs both, merges their rankings, and then lets a more expensive cross-encoder re-read the top few candidates against the question to put the best one first.**
+**Keyword search is precise about exact terms and blind to meaning, while vector search captures meaning and is fuzzy about exact terms, so a common pattern is to run both, merge their rankings, and optionally let a more expensive cross-encoder re-read the top few candidates against the question; whether each of those steps pays for itself is something you measure on your own questions, not something you assume.**
+
+On Kestrel's small test set the answer turns out to be mixed (section 6): hybrid search and reranking put the right passage first more often, but neither found more right passages in the top three than vector search alone, and reranking cost about 25 times the latency.
 
 Chapter 9 showed embeddings finding paraphrases that keyword search could not. It also lost a question keyword search had found, and BEIR's results said dense retrieval is not a strict upgrade. This chapter stops choosing between them.
 
@@ -49,6 +51,17 @@ rrf(item) = Σ over rankings  1 / (60 + rank of item in that ranking)
 
 An item ranked first in both lists gets 1/61 + 1/61. One ranked first by one list and absent from the other gets 1/61. The constant 60, from the paper that introduced RRF, keeps the top few positions from dominating completely.
 
+**A worked example (illustrative rankings, not from Kestrel's data).** BM25 ranks three passages A, B, C; vector search ranks B, D, A:
+
+| Passage | BM25 rank | Vector rank | RRF score |
+| --- | --- | --- | --- |
+| B | 2 | 1 | 1/62 + 1/61 = 0.01613 + 0.01639 = **0.03252** |
+| A | 1 | 3 | 1/61 + 1/63 = 0.01639 + 0.01587 = **0.03227** |
+| D | — | 2 | 1/62 = **0.01613** |
+| C | 3 | — | 1/63 = **0.01587** |
+
+Fused order: B, A, D, C. B wins although only one list put it first, because both lists put it near the top. D, which only vector search found, still beats C, which only BM25 found, because it was ranked higher in its one list. The raw scores never enter the calculation, which is the whole point: a BM25 score of 17.3 and a cosine of 0.71 never have to be compared.
+
 ```mermaid
 flowchart LR
     Q["query"] --> B["BM25<br/>top 10"]
@@ -56,9 +69,14 @@ flowchart LR
     B --> F["reciprocal rank fusion"]
     V --> F
     F --> C["top 10 candidates"]
-    C --> R["cross-encoder reranker<br/>reads query + each passage"]
+    F -. "ranked 11th or lower" .-> OUT["never reaches the reranker:<br/>cannot be recovered"]
+    C --> R["cross-encoder reranker<br/>(optional, KESTREL_RETRIEVER=rerank)<br/>reads query + each passage"]
     R --> K["top k, best first"]
+    classDef lost stroke-dasharray: 6 4
+    class OUT lost
 ```
+
+*Figure: Kestrel's hybrid retrieval at `ch10`. Each retriever contributes its top 10; fusion merges them; with `rerank`, the cross-encoder re-scores the fused top 10 and returns the best k. The dashed box is the limit of reranking: a passage that didn't make the candidate list is never scored, however relevant it is.*
 
 ### 3.3 Rerankers: bi-encoders and cross-encoders
 
@@ -67,6 +85,17 @@ The embedding model of chapter 9 is a **bi-encoder**: it encodes the query and e
 A **cross-encoder** takes the query and one passage as a single input and outputs one relevance score. Because it reads them together, it can notice that a passage on the right topic doesn't answer the question, or that one phrase in the passage answers it exactly. It is far more accurate per pair and far too slow to run against every chunk (it computes nothing in advance). So it runs only on the fused top 10, a pattern called **retrieve then rerank**.
 
 Kestrel's reranker is `ms-marco-MiniLM-L-6-v2`, a small cross-encoder trained on MS MARCO, a large dataset of Bing search queries and the web passages that answered them, run on the CPU through fastembed.
+
+### 3.4 When each step is worth it
+
+| Step | Tends to help when | May not be worth it when |
+| --- | --- | --- |
+| **Keyword / BM25** | questions use the documents' own terms: product names, codes, error messages, standards | users paraphrase ("the clicker that lights my burner"); common words match the wrong passage |
+| **Vector search** | questions are paraphrases or use different words for the same thing | exact identifiers matter; you can't afford an embedding model or an index to rebuild |
+| **Hybrid (fusion)** | you get both kinds of question and each method sometimes has nothing to say | one method is usually right and the other is often confidently wrong, so fusion drags good results down |
+| **Reranking** | the right passage is usually in the candidates but not first, and first matters (citations, a model that leans on the top hit) | latency budgets are tight, candidates rarely contain the answer, or the reranker's training domain is far from yours |
+
+Each row is a hypothesis to test on your own questions. The costs are real either way: an embedding model and an index to keep in step with the documents, a second model to download and run, more code to debug, and added latency on every query.
 
 ## 4. Real example: Anthropic's contextual retrieval (September 2024)
 
@@ -400,7 +429,7 @@ for name in ["keyword", "bm25", "vector (bge-small)", "hybrid (bm25 + vector)"]:
 
   Vector search found "pick my order up in person" only third. BM25 was confidently wrong about it: "person" matched the FAQ about contacting a person, and "order" matched several others. Fused, the right answer slipped to fourth. **Fusion helps when one method is right and the other has nothing to say; it can hurt when one method is confidently wrong.** BM25 is confidently wrong whenever a question shares common words with the wrong passage.
 - **BM25 scored *below* plain keyword counting at three** (0.81 against 0.86). With plurals folded, "jacket" now matches the rain-jackets section, and rare-term weighting gave it a large lead (9.7 against 2.3 for the exchanges section, which fell to fourth). On 21 questions, one question is five points.
-- **Reranking costs 25 times the latency.** About 126 ms per query on a laptop CPU for 10 candidates, against about 5 ms for hybrid search. For a chat answer that already takes seconds that's affordable; for autocomplete it wouldn't be.
+- **Reranking costs 25 times the latency.** About 126 ms per query on a laptop CPU for 10 candidates, against about 5 ms for hybrid search. (Timings depend on the machine. A later rerun of this script at the `ch10` tag on another laptop gave 88 ms and 3 ms; the recall figures were identical.) For a chat answer that already takes seconds that's affordable; for autocomplete it wouldn't be.
 
 So is hybrid search worth it here? This test set was written to probe *paraphrases*, because those were chapter 8's failures, and paraphrases are what embeddings are good at. Hybrid search's case rests on the opposite kind of question: exact terms. So here is a separate probe of five questions a customer might type straight off a label or a page. They are kept out of the test set because they were written *after* seeing the results above, and a test set tuned after the fact flatters whatever it was tuned for.
 

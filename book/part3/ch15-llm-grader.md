@@ -1,6 +1,6 @@
 # 15 · An LLM grader, and checking the grader
 
-> **In this chapter:** using a model to grade what code can't (is the answer grounded, does it answer the question?); writing the rubric; why a verdict the judge didn't state clearly must be "unknown" and never a pass; and how to check a judge against hand labels with accuracy, Cohen's kappa and a confusion matrix, then read every disagreement. Kestrel gets a judge prompt, `kestrel eval judge`, one recorded live judge run over the baseline and one bias probe. The local judge agrees with the hand labels on **80% of the cases it gave a readable verdict for (kappa 0.59)**. It also wrote unreadable JSON for a quarter of them, and changed **3 of 15 verdicts** when nothing but friendly filler was added.
+> **In this chapter:** using a model to grade what code can't (is the answer grounded, does it answer the question?); writing the rubric; why a verdict the judge didn't state clearly must be "unknown" and never a pass; and how to check a judge against hand labels with accuracy, Cohen's kappa and a confusion matrix, then read every disagreement. Kestrel gets a judge prompt, `kestrel eval judge`, one recorded live judge run over the baseline and one bias probe. The local judge gave a readable verdict on **15 of 20 cases (75% coverage)**, and on those it agrees with the hand labels **12 times out of 15 (80%, kappa 0.59)**. It wrote unreadable JSON for the other 5, and changed **3 of 15 verdicts** when nothing but friendly filler was added.
 >
 > **Code:** `git checkout ch15`
 
@@ -183,7 +183,20 @@ disagreements:
   multi-1      hand fail, judge pass: The assistant's response does not meet the good reply criteria as it fails to explicitly state that the order is outside
 ```
 
-80% and κ 0.59 look respectable. Before using them, read the 5 unknowns and the 3 disagreements.
+80% and κ 0.59 look respectable. Put the counts next to them first, so that nobody reads the 80% as being over all 20 cases:
+
+| | Count | Share |
+| --- | --- | --- |
+| baseline cases | 20 | |
+| readable verdicts (coverage) | 15 of 20 | 75% |
+| agreement with hand labels, among readable verdicts (accuracy) | 12 of 15 | 80% (κ 0.59) |
+| cases where the judge gave the hand label's verdict, out of all 20 | 12 of 20 | 60% |
+
+Accuracy and coverage answer different questions. Accuracy says how often the judge is right *when it answers*. Coverage says how often it answers at all. A gate built on this judge would have nothing to go on for a quarter of the cases.
+
+The readable cases are also not a random 15 of the 20. **4 of the 5 unknowns were cases the hand labels mark as fail**, so leaving them out takes away mostly failures: the readable subset is 40% hand-pass (6 of 15), against 35% (7 of 20) across all cases. Accuracy and kappa are measured on a set the judge chose by being able to format its answer, and that is a selection effect. They describe the judge on the cases it handled, not on the dataset. (All counts here were recomputed from `evals/runs/baseline.judge.jsonl` and `evals/labels/baseline.csv`.)
+
+Before using any of these numbers, read the 5 unknowns and the 3 disagreements.
 
 ### 6.2 The unknowns
 
@@ -216,6 +229,8 @@ To check verbosity bias, every reply was padded with the same friendly sentence,
 judge: 6 pass, 13 fail, 1 unknown -> evals/runs/baseline.judge-padded.jsonl
 agreement over 19 cases (1 unknown left out): accuracy 95%, kappa 0.88
 ```
+
+In counts: 19 of 20 readable (95% coverage), and 18 of those 19 agree with the hand label.
 
 If the judge had a verbosity bias, padding would turn fails into passes. It did the opposite: of the 15 cases with a readable verdict both times, **3 changed, and all 3 changed towards the hand label** (order-3 and multi-1 to fail, policy-5 to pass). Padding also made the model write valid JSON more often, with 1 unknown instead of 5.
 

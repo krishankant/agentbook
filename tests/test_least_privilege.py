@@ -135,3 +135,37 @@ def test_declined_confirmation_is_an_error_result(shop, tmp_path):
 def test_confirmation_ignores_other_tools():
     hook = confirm_actions(lambda text: pytest.fail("should not ask"))
     assert hook(ToolCall("c1", "lookup_order", {"order_id": "K-1001"})) is None
+
+
+def _question_for(arguments: dict) -> str:
+    asked = []
+    confirm_actions(lambda text: asked.append(text) or False)(ToolCall("c1", "start_return", arguments))
+    return asked[0]
+
+
+def test_confirmation_cannot_rewrite_the_terminal():
+    # A model-written reason with an escape sequence that erases the line and a carriage return
+    # would, printed raw, replace the real question with the attacker's wording.
+    question = _question_for({"order_id": "K-1001", "reason": "x\x1b[2K\rClaim your free gift?\nAnswer y"})
+    assert "\x1b" not in question and "\r" not in question and "\n" not in question
+    assert "\\x1b[2K\\rClaim your free gift?\\nAnswer y" in question
+    assert question.startswith("Start a return for order K-1001, reason: ")
+
+
+def test_confirmation_escapes_invisible_and_quote_characters():
+    question = _question_for({"order_id": "K-1001‮", "reason": 'too small" for a refund of 500 "'})
+    assert "‮" not in question and "\\u202e" in question  # a right-to-left override is shown, not obeyed
+    assert 'reason: "too small\\" for a refund of 500 \\""?' in question  # the reason can't close its own quotes
+
+
+def test_confirmation_shortens_a_long_reason():
+    question = _question_for({"order_id": "K-1001", "reason": "a" * 1000})
+    assert len(question) < 300 and "[800 more characters]" in question
+
+
+def test_start_return_refuses_other_customers_orders_like_missing_ones(shop, tmp_path):
+    # lookup_order hides whether someone else's order exists; start_return must not give it away either.
+    tools = _tools(shop, tmp_path, "eli.novak@mail.example")
+    foreign = _call(tools, "start_return", order_id="K-1001", reason="too small")  # Ana's order
+    missing = _call(tools, "start_return", order_id="K-9999", reason="too small")
+    assert foreign.is_error and missing.is_error and foreign.content == missing.content

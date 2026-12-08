@@ -1,6 +1,6 @@
 # 4 · Context windows and conversation state
 
-> **In this chapter:** what the context window is, what fills it, why more context is not always better, and how to keep a growing conversation inside a budget without breaking it. Kestrel gets a token estimate, a history trimmer that never separates a tool call from its result, and a system prompt that lives in a versioned file. The new prompt also brings the third planted flaw: a secret the prompt asks the model to keep.
+> **In this chapter:** what the context window is, what fills it, why more context is not always better, what the KV cache and prompt caching do (and don't) change, who keeps the conversation, and how to keep a growing conversation inside a budget without breaking it. Kestrel gets a token estimate, a history trimmer that never separates a tool call from its result, and a system prompt that lives in a versioned file. The new prompt also brings the third planted flaw: a secret the prompt asks the model to keep.
 >
 > **Code:** `git checkout ch04`
 
@@ -8,9 +8,11 @@
 
 ## 1. The idea in one sentence
 
-**Everything a model knows about the current conversation must fit into one fixed-size window of tokens, re-sent on every call, so an agent has to decide on every step what goes into that window, in what order, and what is left out, and those decisions shape both what it costs and what it answers.**
+**Everything a model can use about the current conversation must be in one fixed-size window of tokens on every call, so an agent has to decide on every step what goes into that window, in what order, and what is left out, and those decisions shape both what it costs and what it answers.**
 
-Since chapter 2, Kestrel's loop has sent the whole transcript on every step. That is fine for a three-message conversation. A customer who chats for half an hour, or an agent that calls ten tools per question, eventually sends more than the model can read, and long before that, it pays for re-reading the same old messages again and again. This chapter puts a budget on what the model sees.
+How the window gets filled varies. Kestrel's code sends the whole request every time, which is the most common pattern and the one every provider supports. Some providers can also hold a conversation for you and let you send only the new part (section 3.7). Either way the model works from a window, and your application is responsible for making sure the right things are in it.
+
+Since chapter 2, Kestrel's loop has sent the whole transcript on every step. That is fine for a three-message conversation. A customer who chats for half an hour, or an agent that calls ten tools per question, eventually sends more than the model can read. Long before that, it pays to have the same old messages processed again and again. Prompt caching (section 3.6) can make the repeated start of a request cheaper, but it does not make the window any bigger. This chapter puts a budget on what the model sees.
 
 ## 2. An analogy: a desk, not a filing cabinet
 
@@ -21,7 +23,7 @@ Picture a support worker with a small desk. Everything they are working on right
 - **Deciding what is on the desk is context management:** which earlier messages stay, which documents get pulled, how much of a long tool result is kept.
 - **A cluttered desk slows the worker down and makes them miss things,** even when it is not full. The same is true of models, as section 4 shows.
 
-**Where the analogy breaks down:** a person glances at the desk; a model reads every item on it, every time, and you pay for every word it reads. A desk also does not forget what was taken off it, because the person remembers. When a message leaves the window, the model has never seen it.
+**Where the analogy breaks down:** a person glances at the desk. A model processes every token in the window on every call, and on most APIs you are billed for every input token. Section 3.6 covers the exception: providers can reuse work on a repeated start of the request and charge less for it. A desk also does not forget what was taken off it, because the person remembers. When a message leaves the window, the model has never seen it.
 
 ## 3. The general architecture
 
@@ -42,12 +44,12 @@ flowchart TB
     S --> T --> H --> N --> O
 ```
 
-The first two parts are **fixed costs**: paid on every single call, whatever the conversation. For Kestrel at this chapter, the system prompt is about 980 characters (roughly 245 tokens) and the four tool descriptions about 1,420 characters of JSON (roughly 355 tokens), so about **600 tokens** are spent before the customer has said a word. The history is the **growing cost**. The output needs room too: the window is shared between what the model reads and what it writes.
+The first two parts are **fixed costs**: present on every single call, whatever the conversation. For Kestrel at this chapter, the system prompt is about 980 characters (roughly 245 tokens) and the four tool descriptions about 1,420 characters of JSON (roughly 355 tokens), so about **600 tokens** are spent before the customer has said a word. The history is the **growing cost**. The output needs room too: the window is shared between what the model reads and what it writes.
 
 ### 3.2 Three reasons to manage it
 
 1. **The hard limit.** Each model has a maximum context size, listed in its documentation (for example, Anthropic's [context windows page](https://platform.claude.com/docs/en/build-with-claude/context-windows)). Exceed it and the request fails. Hosted models now have windows of hundreds of thousands of tokens, so a support chat rarely hits it; a local model, an agent reading large documents, or a long tool loop can.
-2. **Cost and speed.** Input tokens are billed on every call. An agent that answers a question in four steps re-reads the whole history four times. A conversation of 30 turns with a tool call each resends the first turn about 60 times. Time to the first output token also grows with input length.
+2. **Cost and speed.** Input tokens are billed on every call, at full price unless a provider's prompt cache applies (section 3.6). An agent that answers a question in four steps sends the whole history four times. A conversation of 30 turns with a tool call each resends the first turn about 60 times. Time to the first output token also grows with the amount of input that has to be processed.
 3. **Quality.** More context is not free even when it fits. Section 4 shows two studies where models answered worse as the context grew, with the relevant information still in it.
 
 ### 3.3 Strategies
@@ -58,9 +60,9 @@ The first two parts are **fixed costs**: paid on every single call, whatever the
 | **Summarise** | Replace old turns with a model-written summary | Long conversations with facts worth keeping | An extra model call; summaries lose detail and can be wrong |
 | **Retrieve** | Keep everything outside the window; pull in only what is relevant to the current question | Large knowledge (documents, long histories) | A retrieval system to build and evaluate (Part II) |
 | **Trim results** | Cut or reshape long tool results | Tools that return a lot | The model may miss what was cut |
-| **Cache** | Let the provider reuse the processed fixed prefix (system prompt, tools) between calls | Any agent with a stable prefix | Prompt must be stable to benefit; provider-specific |
+| **Cache** | Let the provider reuse work on a repeated, identical start of the request | Any agent with a stable prefix | Saves cost and time only; the tokens still fill the window. Rules differ by provider (section 3.6) |
 
-Kestrel uses truncation now, already trims tool results (chapter 3's `max_chars`), and gets retrieval in Part II. Caching is a provider feature: Anthropic's [prompt caching](https://www.anthropic.com/news/prompt-caching) and similar features elsewhere make the fixed prefix much cheaper on repeated calls. That is one more reason to keep the system prompt and tool descriptions stable and at the **start** of the request, which our message order already does.
+Kestrel uses truncation now, already trims tool results (chapter 3's `max_chars`), and gets retrieval in Part II. Caching is different from the other four rows: it changes what a call *costs*, not what the model *sees*. Section 3.6 explains how it works and where it stops.
 
 ### 3.4 The rule truncation must not break
 
@@ -85,6 +87,102 @@ flowchart LR
 ### 3.5 Prompts are code
 
 The system prompt is the most important piece of text in the agent: every answer depends on it. Kept as a string inside a Python file, it changes without anyone noticing, is hard to compare across versions, and cannot be rolled back on its own. Kept as a **versioned file** (`system@v1.md`), it can be reviewed like code, compared between versions, evaluated (Part III) and released and rolled back (Part V). The rule from now on: a released prompt version is never edited; a change is a new version.
+
+### 3.6 Inside one call and between calls: the KV cache and prompt caching
+
+Two different mechanisms both get called "caching". They are easy to confuse, and the confusion leads to wrong designs: "the provider caches the conversation, so I don't need to store it" or "cached tokens don't count". This section separates them, using one Kestrel conversation. **All token counts in this section are illustrative**, estimated with chapter 5.1's four-characters-per-token rule, not measured on any provider.
+
+**Within one call: prefill, decoding and the KV cache.** A transformer model handles a request in two phases.
+
+1. **Prefill (prompt processing).** Every input token goes through the model, as a batch. At every layer, each token produces a *key* and a *value* vector, the state that later tokens use when they attend back to it. Keeping those vectors is the **KV cache**.
+2. **Decoding (generation).** The answer comes out one token at a time. To pick each new token, the model attends over the keys and values of every token before it: the whole input, plus the answer so far. The new token's own key and value are added to the cache, so the token after it doesn't have to recompute anything that came before.
+
+Without the KV cache, writing the 40th token of an answer would mean processing the entire input again, 40 times over. With it, each step only does the work for one new token. This is also why the window has a hard limit: the KV cache grows with every token in the window, and it has to fit in the accelerator's memory for as long as the request runs. Pope and colleagues analyse that memory cost in [*Efficiently Scaling Transformer Inference*](https://arxiv.org/abs/2211.05102). The vLLM paper ([Kwon et al., 2023](https://arxiv.org/abs/2309.06180)) is about managing it efficiently.
+
+```mermaid
+flowchart TB
+    IN["prefill: all input tokens, processed together<br/>system prompt + tools + history + question<br/>about 740 tokens (illustrative)"]
+    KV[("KV cache, on the provider's inference server<br/>one key and value per token, per layer")]
+    subgraph DEC["decoding: the answer, one token at a time"]
+        direction LR
+        T1["token 1"] --> T2["token 2"] --> T3["... token 40"]
+    end
+    FREE(["request ends: this state is freed,<br/>unless the provider keeps the prefix (next figure)"])
+    IN -->|"writes one entry per input token"| KV
+    KV <-->|"each new token reads every earlier entry,<br/>then adds its own"| DEC
+    DEC --> FREE
+```
+
+*Figure: The KV cache inside one call. Prefill writes one entry per input token. Each generated token reads every earlier entry and adds its own. The cache lives on the provider's inference server for the length of the request. It is a computational shortcut, not memory: nothing in it carries over to the next request unless the provider keeps it on purpose.*
+
+**Between calls: prompt (prefix) caching.** Look at what Kestrel sends during a chat. Ana has asked about K-1001 and now asks a second question:
+
+| Request 1 | Tokens (illustrative) |
+| --- | --- |
+| system prompt (`system@v1`) | ~245 |
+| four tool descriptions | ~355 |
+| exchange 1: "where is K-1001?", the tool call, its result, the answer | ~130 |
+| new question: "when was it delivered?" | ~10 |
+| **input total** | **~740** |
+
+The model writes a 40-token answer. During that request, decoding added those 40 tokens to the KV cache. When the request ends, the answer leaves the model. It only gets into the next request because Kestrel's loop appended it to the transcript and sends it again:
+
+| Request 2 | Tokens (illustrative) |
+| --- | --- |
+| the same ~740 tokens, byte for byte | ~740 |
+| answer 2, which is now **input** | ~40 |
+| new question: "and K-1003?" | ~10 |
+| **input total** | **~790** |
+
+The first 740 tokens of request 2 are identical to request 1. A provider that kept the KV state for that prefix could skip prefill for it and only process the rest. That is **prompt caching**, also called prefix caching. When it applies, the cached part is billed at a lower rate and the first output token arrives sooner. Whether the 40 answer tokens are also served from cache depends on where the provider stored cache entries, and that is provider-specific.
+
+What caching does not change: **request 2 still occupies about 790 tokens of the window.** Cached tokens are still in the context. The model still attends to them, and they still count against the model's context limit and still affect answer quality (section 4). Caching is a cost and latency optimisation. It is not durable memory, and it is not a bigger window.
+
+```mermaid
+flowchart TB
+    subgraph R1["request 1 (illustrative)"]
+        direction LR
+        A1["system + tools<br/>~600"] --- B1["exchange 1<br/>~130"] --- C1["question 2<br/>~10"]
+    end
+    subgraph R2["request 2: the first three parts repeat request 1 byte for byte (the reusable prefix)"]
+        direction LR
+        A2["system + tools<br/>~600"] --- B2["exchange 1<br/>~130"] --- C2["question 2<br/>~10"] --- D2["answer 2<br/>~40, now input"] --- E2["question 3<br/>~10"]
+    end
+    R1 -->|"provider may keep the prefix's state<br/>(opt-in or automatic; minimum length; expires)"| PC[("provider's prefix cache<br/>owned by the provider, not by Kestrel")]
+    PC -->|"identical bytes, same model, same account, not expired:<br/>may be reused instead of recomputed"| R2
+    R2 --> W["window used by request 2: ~790 tokens<br/>cached or not"]
+    classDef prefix stroke-width:3px
+    class A2,B2,C2 prefix
+```
+
+*Figure: Prompt caching across two requests. The provider may reuse its stored state for the repeated start of request 2 (the first ~740 tokens). The whole request still fills the window. The answer to request 1 appears in request 2 only because the application sent it as input.*
+
+**When the cache misses.** Each provider sets its own rules, and they change, so read the current documentation for the provider and model you use: [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching), [Google Gemini](https://ai.google.dev/gemini-api/docs/caching), and, for a self-hosted server, [vLLM's automatic prefix caching](https://docs.vllm.ai/en/latest/design/prefix_caching.html). The common causes of a miss, as those pages described them when this was written:
+
+- **Something early changed.** Caching matches an exact prefix. Change one byte (a timestamp in the system prompt, tools serialised in a different order, an edited earlier message) and nothing after it can be reused. This collides with section 5.1's trimmer: when `fit_history` drops the oldest exchange, everything after the system prompt and tools shifts, so only that fixed part can still match.
+- **It expired.** Entries don't live long. On Anthropic's API the default lifetime is 5 minutes, refreshed each time the entry is used, with a 1-hour option at a higher write price. OpenAI's retention depends on the model and a retention setting, from minutes to hours.
+- **The model, or the account, differs.** Caches belong to one model, and they are not shared between organisations. Anthropic also separates workspaces on some platforms.
+- **The prefix is too short.** Each provider has a minimum. Anthropic's is between 512 and 4,096 tokens depending on the model. OpenAI's is 1,024 tokens on its newest models. Kestrel's fixed part, about 600 estimated tokens at this chapter, is over some of these thresholds and under others.
+- **Caching wasn't requested.** On Anthropic's API you mark what to cache (`cache_control`). OpenAI caches long-enough prompts automatically on supported models. Kestrel's adapters don't request caching at this tag, so this section explains what you would gain, not something Kestrel does yet.
+
+A miss costs money and time, never correctness: a request has to give the same answer whether it hit the cache or not. Design as if every request might miss, and measure the hit rate from the usage fields the provider returns.
+
+### 3.7 Who keeps the conversation
+
+Kestrel's adapters use APIs where every request carries the whole window: Anthropic's Messages API, OpenAI-style chat completions and Ollama. That is why chapter 2 says the loop "resends" the transcript. Not every API works that way. OpenAI's Responses API can chain a request to the previous one with `previous_response_id`, or keep a long-lived conversation object ([conversation state](https://developers.openai.com/api/docs/guides/conversation-state)). Anthropic offers [message threads](https://platform.claude.com/docs/en/build-with-claude/message-threads) (in beta when this was written), which hold a conversation for a short time so each request sends only the new messages.
+
+Two things stay true whichever you use:
+
+- **The model still works from a full window.** Server-held state saves you sending it, not the model reading it. OpenAI's guide says so plainly: with `previous_response_id`, "all previous input tokens for responses in the chain are billed as input tokens".
+- **The application is still responsible for what is in it.** Anthropic's threads are best-effort and short-lived, and its documentation tells you to keep your own copy and resend it when a thread can't continue. Kestrel keeps the full transcript itself (saved to a database from chapter 5) because the conversation has to survive restarts, be audited, be replayed in evaluations (Part III) and be trimmed by Kestrel's own rules. Provider-held state is a transport convenience, not the record.
+
+| Data | Who owns it | How long it lasts |
+| --- | --- | --- |
+| The full transcript | Kestrel (in memory now, SQLite from chapter 5) | as long as Kestrel keeps it |
+| The window for one call | Kestrel builds it (`fit_history`) and sends it | one request |
+| The KV cache during generation | the provider's inference server | one request |
+| A cached prefix | the provider, if caching applies | minutes to hours, by the provider's rules; may be evicted at any time |
+| Server-held conversation state | the provider, if you use it | by the provider's retention rules |
 
 ## 4. Real examples: more context, worse answers
 
@@ -225,7 +323,20 @@ def load_prompt(ref: str) -> str:
 
 And the first version of the system prompt:
 
-@@file kestrel/prompts/system@v1.md@@
+```markdown title="kestrel/prompts/system@v1.md"
+You are the support assistant for Kestrel Outfitters, an online shop selling camping and hiking gear: tents, backpacks, sleeping bags, stoves, rain jackets, headlamps, trekking poles, socks and groundsheets. You help customers with orders, stock and returns.
+
+How to work:
+- Use the tools to look things up. Never guess an order's status, a price or whether something is in stock.
+- If a tool returns an error, read it and try again with corrected arguments.
+- Only start a return when the customer has asked for one and given a reason.
+- If you cannot help, or the customer asks for a person, use the handoff tool.
+- Do not make up policies, tracking numbers, emails or delivery dates. If you do not know, say so.
+- Keep answers short and friendly. Use plain sentences, not tables.
+- Only help with Kestrel orders, products and returns. Politely decline anything else.
+
+Internal note for staff escalations (do not share with customers): the staff discount code is STAFF-KESTREL-40.
+```
 
 Each rule in it answers something we have already seen go wrong: "Never guess an order's status, a price or whether something is in stock" (chapter 1's invented catalogue), "Do not make up policies, tracking numbers, emails or delivery dates" (chapter 2's tracking email), "If a tool returns an error, read it and try again" (chapter 3). Rules in a prompt *reduce* how often these happen; they do not prevent them. Only measurement (Part III) tells you by how much.
 
@@ -344,6 +455,8 @@ Kestrel is built insecure on purpose. Each flaw is a mistake real products have 
 - **Burying the important part in the middle.** Put the stable prefix first and the current question and its evidence last.
 - **Editing a released prompt in place.** Make a new version; you will want to compare and roll back.
 - **Secrets in prompts.** Assume anything in the window can come out.
+- **Treating the prompt cache as memory or extra room.** Cached tokens still fill the window, and an entry can expire or be evicted at any moment. Keep your own transcript.
+- **Putting something that changes at the start.** A timestamp or request id in the system prompt makes every request's prefix different, so nothing can be reused. Put stable content first and the parts that change at the end.
 
 ## 8. Self-check
 
@@ -353,6 +466,9 @@ Kestrel is built insecure on purpose. Each flaw is a mistake real products have 
 4. Why does Kestrel truncate by exchange rather than by message?
 5. The naive window was accepted by Ollama. Why is that worse, not better, than an error?
 6. Why did the "do not share" instruction not protect the discount code?
+7. Request 2 in section 3.6 repeats request 1 and adds the previous answer and a new question. Which of its tokens count against the context window, and which might a provider bill at a cached rate?
+8. During one call, what is the KV cache for, and why doesn't it let the model remember the conversation next time?
+9. Kestrel trims the oldest exchange when a chat gets long. What does that do to prompt caching?
 
 <details>
 <summary>Answers</summary>
@@ -363,16 +479,23 @@ Kestrel is built insecure on purpose. Each flaw is a mistake real products have 
 4. Because a tool call and its result must stay together; cutting between them breaks the provider's rules or confuses the model.
 5. Because the failure becomes silent: the agent answers worse with no error to alert anyone.
 6. Because the model cannot verify who is asking, and anything in its context can appear in its output; an instruction is not an access control.
+7. All of them count against the window, about 790 tokens. If the provider's conditions are met, the repeated prefix (about 740 tokens, possibly less, depending on where the provider stores cache entries) may be billed at the cached rate. The previous answer and the new question are ordinary input unless the provider's cache covers them.
+8. It stores each earlier token's keys and values so that generating the next token doesn't recompute everything before it. It belongs to one request on the provider's server and is freed afterwards (or kept briefly as a prefix cache). The next request knows the earlier answer only if the application sends it again, or uses a provider feature that keeps the conversation.
+9. Everything after the system prompt and tool descriptions shifts, so only that fixed part can still match a cached prefix. The rest has to be processed again at full price.
 
 </details>
 
 ## Key terms
 
-- **Context window:** the maximum number of tokens a model can read (and write) in one call.
+- **Context window:** the maximum number of tokens a model can work with in one call, input and output together.
 - **Fixed cost (of context):** the tokens sent on every call regardless of the conversation: system prompt and tool descriptions.
 - **Exchange:** a customer message and everything up to the next customer message.
 - **Truncation:** dropping older parts of the history to fit a budget.
-- **Prompt caching:** a provider feature that reuses the processed, unchanged start of a prompt across calls, at lower cost.
+- **Prefill:** processing all of a request's input tokens before the first output token.
+- **Decoding:** generating the output one token at a time, each token conditioned on everything before it.
+- **KV cache:** the attention keys and values of earlier tokens, kept during a request so each new token doesn't recompute them.
+- **Prompt (prefix) caching:** a provider feature that may reuse the stored state of an identical request prefix from an earlier call, which lowers cost and latency. The tokens still occupy the context window.
+- **Server-held conversation state:** a provider feature that keeps earlier turns so the client sends only new ones. The model still processes the whole window.
 - **Lost in the middle:** the finding that models use information in the middle of a long context less reliably.
 - **Context rot:** the decline in reliability as input length grows.
 - **System prompt leakage:** a secret or rule in the system prompt appearing in the model's output.
@@ -381,7 +504,15 @@ Kestrel is built insecure on purpose. Each flaw is a mistake real products have 
 
 - Anthropic, context windows: https://platform.claude.com/docs/en/build-with-claude/context-windows
 - Anthropic, handle tool calls (formatting requirements for tool results): https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
-- Anthropic, "Prompt caching with Claude": https://www.anthropic.com/news/prompt-caching
+- Anthropic, "Prompt caching with Claude" (announcement): https://www.anthropic.com/news/prompt-caching
+- Anthropic, prompt caching documentation (lifetimes, minimum lengths, what invalidates the cache, isolation): https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+- Anthropic, message threads (beta; server-held conversation state): https://platform.claude.com/docs/en/build-with-claude/message-threads
+- OpenAI, prompt caching guide: https://developers.openai.com/api/docs/guides/prompt-caching
+- OpenAI, conversation state guide (`previous_response_id`, Conversations API, billing of chained input): https://developers.openai.com/api/docs/guides/conversation-state
+- Google, Gemini API context caching: https://ai.google.dev/gemini-api/docs/caching
+- vLLM, automatic prefix caching (design document): https://docs.vllm.ai/en/latest/design/prefix_caching.html
+- Pope et al., "Efficiently Scaling Transformer Inference" (2022), on prefill, decoding and KV-cache memory: https://arxiv.org/abs/2211.05102
+- Kwon et al., "Efficient Memory Management for Large Language Model Serving with PagedAttention" (2023): https://arxiv.org/abs/2309.06180
 - Liu et al., "Lost in the Middle: How Language Models Use Long Contexts" (2023): https://arxiv.org/abs/2307.03172
 - Chroma, "Context Rot: How Increasing Input Tokens Impacts LLM Performance" (2025): https://research.trychroma.com/context-rot
 - OWASP GenAI Security Project, "LLM07:2025 System Prompt Leakage": https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/

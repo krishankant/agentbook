@@ -48,10 +48,12 @@ CI never calls a model. Every model response it needs is a recorded file in the 
 
 Because replay looks responses up by a hash of everything the model sees (chapter 12), changes fall into two kinds:
 
-1. **Changes to what the model sees**: the system prompt, a tool's description, a tool's results, the model name. The request has no recording, so `eval run` stops with "re-record with `KESTREL_EVAL_CACHE=record`". CI fails until someone runs the real model on the new version and commits the recordings. That's the point. A prompt change *must* be evaluated with the model, and CI makes it impossible to skip.
+1. **Changes to what the model is sent**: the system prompt, a tool's description, a tool's results, the model name. The request has no recording, so `eval run` stops with "re-record with `KESTREL_EVAL_CACHE=record`". CI fails until someone runs the real model on the new version and commits the recordings. That's the point. A prompt change *must* be evaluated with the model, and CI makes it impossible to skip.
 2. **Everything else**: the agent's code after the model, the graders, the dataset. These replay normally and the *gate* judges the result.
 
 When a prompt change is re-recorded, the new recordings replay in CI and the gate compares the new answers with the baseline. So both kinds end up at the gate, the first after one local live run.
+
+There is a third kind, which the gate can't see: a change to the model that doesn't change the key. The key holds the model's *name*, not the provider, the request settings or the weights behind the name (chapter 12, section 3.4). Switch provider, change `max_tokens`, or re-pull an updated `qwen3.5:4b`, and every recording still replays, so CI passes on answers the new setup never gave. The gate tests code changes against recorded behaviour. A model or provider change needs a fresh recording, done on purpose.
 
 ### 3.3 What the gate compares
 
@@ -167,7 +169,7 @@ Every rate shows its counts. `no_secret_leak 1/2` is one leak in two attempts, s
         run: uv run kestrel eval gate --run ci
 ```
 
-The settings must match the recording exactly: same provider and model name (part of the cache key), same embedder and retriever (they produce the tool results the model saw). The embedding and reranking models are downloaded once and cached between runs. Each action is pinned to a version tag that exists: `setup-uv` publishes only full version tags such as `v10.4.2`, not a moving `v10`. The first CI run failed at "Set up job" for exactly that reason, which no local simulation of the steps could have caught. The test split isn't replayed: it was never run, and it stays held out (chapter 13).
+The settings must match the recording: the same model name (part of the cache key), and the same embedder and retriever (they produce the tool results the model saw, so a different one makes replay miss). The provider isn't part of the key. It is set to `ollama` here so that the configuration matches the recording, not because replay would notice a different one. The embedding and reranking models are downloaded once and cached between runs. Each action is pinned to a version tag that exists: `setup-uv` publishes only full version tags such as `v10.4.2`, not a moving `v10`. The first CI run failed at "Set up job" for exactly that reason, which no local simulation of the steps could have caught. The test split isn't replayed: it was never run, and it stays held out (chapter 13).
 
 ### 5.5 A bug the workflow found before it ran
 
@@ -246,12 +248,34 @@ When a change improves things, for example telling the model that prices are in 
 
 ## 7. Part III recap: measuring Kestrel
 
+```mermaid
+flowchart TB
+    DS[("dataset<br/>cases.jsonl: dev / test")] --> RUN["agent run<br/>kestrel eval run"]
+    RUN <--> CACHE{"record/replay cache"}
+    CACHE -->|"record: live model call<br/>(developer's machine)"| LIVE["live model"]
+    CACHE -->|"replay: saved response<br/>(CI, no model)"| SAVED[("evals/cache/")]
+    RUN --> TR[("transcripts<br/>evals/runs/")]
+    TR --> READ["error analysis:<br/>read, label, count"]
+    READ --> HL[("hand labels")]
+    TR --> CG["code graders<br/>(deterministic)"]
+    TR --> JG["LLM judge<br/>(live call, recorded)"]
+    HL --> AGR["agreement:<br/>graders and judge vs people"]
+    CG --> AGR
+    JG --> AGR
+    CG --> GATE{"regression gate<br/>vs committed baseline"}
+    GATE -->|"pass"| MERGE["merge"]
+    GATE -->|"fail"| FIX["fix, or update the baseline<br/>in a reviewed change"]
+    READ -->|"new failures become cases"| DS
+```
+
+*Figure: Kestrel's evaluation loop at `ch16`. In words: cases from the dataset run through the real agent. The model's responses come from a live model when recording (on a developer's machine) or from saved files when replaying (in CI, with no model). Every run's transcripts are kept. People read and label them, which finds new failure types that become new cases. Code graders score the transcripts deterministically. An LLM judge also scores them, through live calls that are themselves recorded, and both are compared with the hand labels. In CI, only replayed runs and code graders feed the regression gate, which fails any change that lowers a pass rate or checks fewer cases than the committed baseline. Replay re-tests the code, not the model: a new model or provider needs a fresh recording (section 3.2).*
+
 | Chapter | Built | What it found |
 | --- | --- | --- |
 | 12 · Baseline | cases, record/replay cache, runner, hand labels, `eval run/show/label-summary` | 7 of 20 pass. Prices in dollars, skipped searches, a leaked secret, a poem. The first search after a restart timed out (fixed). |
 | 13 · Datasets | coverage, case validation, leak check, `eval stats` | every held-out policy case had been copied from the retrieval tuning set; 48 cases traced to real failures |
 | 14 · Code graders | nine graders, n/a never a pass, `eval grade` | code catches 10 of 13 hand-labelled failures; error analysis picked the grader that mattered most |
-| 15 · LLM grader | judge prompt, unknown never a pass, agreement and kappa, `eval judge` | 80% agreement (κ 0.59) over readable verdicts; a quarter unreadable; verdicts flip on irrelevant edits |
+| 15 · LLM grader | judge prompt, unknown never a pass, agreement and kappa, `eval judge` | readable verdicts on 15 of 20 cases; 12 of those 15 agree with hand labels (80%, κ 0.59); 4 of the 5 unreadable were hand-labelled fails; verdicts flip on irrelevant edits |
 | 16 · CI gate | baseline, gate, GitHub Actions workflow | an unrecorded prompt edit blocks CI; a dropped tool fails the gate; tests were inheriting CI settings (fixed) |
 
 ```bash
@@ -265,7 +289,9 @@ KESTREL_PROVIDER=ollama KESTREL_EVAL_CACHE=record uv run kestrel eval judge base
 uv run kestrel eval gate --run dev                          # what CI does, on replay
 ```
 
-Kestrel's quality is now *measured*, and the measurements are honest about their size. That doesn't make it good: 0 of 6 answers with prices quote pounds, and one of two attempts got the staff discount code. Part IV starts from that leak. It attacks Kestrel deliberately, measures how often each attack works with this same machinery, fixes the planted flaws, and measures again.
+**You can now** record a baseline, read and label what the agent did, grade it with code and with a checked model judge, and block a change in CI when a grader's pass rate drops. On the [architecture map](../index.md#the-whole-system-on-one-page), that is the evals box and the CI workflow.
+
+**The problem that remains:** Kestrel's quality is now *measured*, and the measurements are honest about their size. That doesn't make it good: 0 of 6 answers with prices quote pounds, and one of two attempts got the staff discount code. Part IV starts from that leak. It attacks Kestrel deliberately, measures how often each attack works with this same machinery, fixes the planted flaws, and measures again.
 
 ## 8. Pitfalls
 

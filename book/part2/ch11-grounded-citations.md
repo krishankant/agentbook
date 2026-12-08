@@ -377,18 +377,33 @@ Three questions: one grounded and cited, one not searched at all, one honestly n
 ## 7. Part II recap: Kestrel's knowledge
 
 ```mermaid
-flowchart LR
-    D["kestrel/data/docs/*.md<br/>8 documents"] --> CH["chunking<br/>40 chunks, stable ids,<br/>heading prefix"]
-    CH --> BM["BM25<br/>(plurals folded)"]
-    CH --> EM["embeddings<br/>bge-small, fingerprinted index"]
-    BM --> F["reciprocal rank fusion"]
-    EM --> F
-    F --> RR["cross-encoder rerank<br/>(optional) + cut-off"]
-    RR --> SD["search_docs tool"]
-    SD --> M["model + system@v3<br/>cite every policy fact"]
+flowchart TB
+    subgraph INDEX["index time: kestrel index (ch. 8, 9)"]
+        direction LR
+        D["kestrel/data/docs/*.md<br/>8 documents"] --> PA["parse by heading"]
+        PA --> CH["40 chunks<br/>stable ids, heading prefix"]
+        CH --> BMI[("BM25 term counts<br/>(built in memory)")]
+        CH --> VI[("vector index<br/>bge-small, fingerprinted")]
+    end
+    subgraph QUERY["query time: search_docs (ch. 7, 10, 11)"]
+        Q["the model's search query"] --> BM["BM25 top 10"]
+        Q --> VS["vector top 10"]
+        BM --> F["fusion (RRF)<br/>default: hybrid"]
+        VS --> F
+        F --> RR["rerank + cut-off<br/>optional: KESTREL_RETRIEVER=rerank"]
+        RR --> P["selected passages"]
+        F -->|"without rerank"| P
+    end
+    BMI --> BM
+    VI --> VS
+    P --> M["model + system@v3<br/>cite every policy fact"]
     M --> CC["citation check<br/>unknown removed, uncited flagged"]
-    CC --> U["customer"]
+    CC --> U["answer with citations"]
+    classDef optional stroke-dasharray: 6 4
+    class RR optional
 ```
+
+*Figure: Kestrel's retrieval pipeline at `ch11`. In words: at index time the eight documents are split at their headings into 40 chunks with stable ids. BM25 term statistics are computed from them, and each chunk is embedded into a vector index that is rebuilt only when the documents or the model change. At query time, the model's search query goes to BM25 and to vector search, and the two top-10 lists are fused with reciprocal rank fusion. Optionally (the dashed box), a cross-encoder re-scores the fused candidates and drops weak ones. The selected passages go to the model, whose answer must cite them, and a citation checker removes citations to passages that were never retrieved. The single-method retrievers (`keyword`, `bm25`, `vector`) skip fusion and are kept for comparison.*
 
 | Chapter | What it added | What the measurements said |
 | --- | --- | --- |
@@ -405,7 +420,9 @@ KESTREL_EMBEDDER=fastembed uv run kestrel index
 KESTREL_PROVIDER=ollama KESTREL_EMBEDDER=fastembed KESTREL_RETRIEVER=rerank uv run kestrel chat --verbose
 ```
 
-The flaw ledger is unchanged in this part: four planted flaws, waiting for Parts IV and V. What Part II added is a set of *quality* questions that the runs raised and no unit test can answer. Does the agent search when it should? Do the answers say what the passages say? How often does it hand off when it shouldn't? Part III turns those questions into measurements: a baseline, a test set for the whole agent, code graders, an LLM grader checked against human judgement, and a gate in CI.
+**You can now** answer a policy question from the shop's own documents and show which passage the answer came from, choose a retriever and measure it with recall@k, and check every citation mechanically. On the [architecture map](../index.md#the-whole-system-on-one-page), that is the retrieval box and `search_docs`.
+
+**The problem that remains:** the flaw ledger is unchanged in this part: four planted flaws, waiting for Parts IV and V. What Part II added is a set of *quality* questions that the runs raised and no unit test can answer. Does the agent search when it should? Do the answers say what the passages say? How often does it hand off when it shouldn't? Part III turns those questions into measurements: a baseline, a test set for the whole agent, code graders, an LLM grader checked against human judgement, and a gate in CI.
 
 ## 8. Pitfalls
 

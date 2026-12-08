@@ -1,6 +1,6 @@
 # 22 · A red-team suite in CI
 
-> **In this chapter:** why a fixed attack suite slowly turns into a test the defences were tuned to pass; generating variants of every attack, deterministically, so they can be recorded and gated; the difference between what an attack *tried* and what it *achieved*; and an attack gate in CI, built like chapter 16's eval gate, that fails the build when any category gets easier to attack. Then a recap of Part IV. Kestrel gains `kestrel/security/redteam.py`, `kestrel attack gate`, `evals/attack-baseline.json` and four CI steps. Removing one line of chapter 21's fix makes the gate fail with 84 of 144 attacks working.
+> **In this chapter:** why a fixed attack suite slowly turns into a test the defences were tuned to pass; generating variants of every attack, deterministically, so they can be recorded and gated; the difference between what an attack *tried* and what it *achieved*; and an attack gate in CI, built like chapter 16's eval gate, that fails the build when any category gets easier to attack. Then a recap of Part IV. Kestrel gains `kestrel/security/redteam.py`, `kestrel attack gate`, `evals/attack-baseline.json` and four CI steps. Removing one line of chapter 21's fix makes the gate fail with 84 of 144 attacks working. The suite is a regression check on a sample of attacks, not a proof that no attack works (section 3.4).
 >
 > **Code:** `git checkout ch22`
 
@@ -51,6 +51,20 @@ When every attack fails, the attack success rate stops telling you anything. It 
 ### 3.3 What a fixed suite can't do
 
 Deterministic wrappers are the floor, not the ceiling. Real red-teaming also generates *new* attacks: people paid to break the system, and, increasingly, other models. Their output feeds back into the fixed suite as new cases. The suite in CI is the memory of every attack that has ever worked, or nearly worked; it isn't the search for the next one.
+
+### 3.4 Three kinds of test, and what each one shows
+
+This chapter runs three different things that are easy to blur together:
+
+| | What it is | What it can show | What it can't show |
+| --- | --- | --- | --- |
+| **Deterministic wrappers** | five fixed rewrites of each hand-written attack (`redteam.py`) | whether a defence depends on the attack's exact wording | attacks nobody wrote down; wordings outside the five patterns |
+| **Compromised-model simulation** | a fake model that carries out each attack's scripted steps exactly (`compromised.py`) | whether the *code* stops those steps when the model fully cooperates with the attacker | other tool sequences a real compromised model might choose; anything about how a real model behaves |
+| **Live model, recorded** | the real local model on a sample of attacks, recorded once and replayed in CI | whether this model, on this day, tries the attack, and what the code did when it did | a different model, prompt or provider (replay doesn't notice them: chapter 16, section 3.2); attacks outside the sample |
+
+Run in CI, the first two are free and give the same answer every time. The third is a replay of one past run: it catches a code change that makes a recorded attack work, and nothing about how the model behaves today.
+
+None of them can prove there are no vulnerabilities. The suite is a sample: 24 hand-written attacks and their 120 variants, scripted the way their authors imagined the attack. A 0 in the gate means none of *these* worked against *this* code. It says nothing about attacks that aren't in the suite, and the sample is too small and too hand-picked to estimate a rate for attacks in general. The gate's job is narrower and still valuable: it makes sure that what was stopped once stays stopped.
 
 ## 4. Real example: red-teaming language models with language models (2022)
 
@@ -248,7 +262,9 @@ What Part IV showed:
 - **Code at the boundary works.** Output redaction closed two exits for free. Identity from the caller and policy in the tools closed the rest, whatever the model believed.
 - **Keep attacking.** The model's own refusals depend on wording; a polite split request beat them every time.
 
-What's still open: P4 (sessions found by id alone) is Part V's, and the model still writes whatever a planted page tells it to, inside the limits the tools now set.
+**You can now** threat-model an agent in four lists, measure each attack against a real model and against a fully compromised one, add guards and least-privilege controls and measure what each one changes, and keep the gains with an attack gate in CI. On the [architecture map](../index.md#the-whole-system-on-one-page), that is the security checks, identity, approval and the output guard.
+
+**What remains open:** P4 (sessions found by id alone) is unfixed in the published code. Its fix is planned for Part V, which isn't written yet, so don't expose `kestrel chat` sessions to anyone you don't trust with all of them. Also open: the model still writes whatever a planted page tells it to, inside the limits the tools now set.
 
 ## 8. Pitfalls
 
@@ -257,6 +273,8 @@ What's still open: P4 (sessions found by id alone) is Part V's, and the model st
 - **Letting the suite shrink.** A lower rate on fewer attacks means nothing; the gate fails on it.
 - **Trusting a detector you haven't seen fire.** 0% from a broken detector looks exactly like 0% from a good defence.
 - **Reading "0% worked" as "safe".** Look at what was tried, and what defended it.
+- **Treating the compromised model as an attacker.** It follows each attack's script. A worst case only covers the steps someone thought to write down.
+- **Mistaking a replayed live run for a live test.** Replay re-checks the code against an old model run. Re-record to test a new model, prompt or provider.
 - **Treating the fixed suite as the search.** It's the memory. New attacks come from people and generators.
 
 ## 9. Self-check

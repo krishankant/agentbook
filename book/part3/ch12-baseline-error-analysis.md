@@ -77,10 +77,19 @@ flowchart LR
 
 Two rules make it trustworthy:
 
-- **The key covers everything the model sees.** Change the system prompt, a tool's description or one word of the conversation, and the key changes, so a stale answer can't be replayed for a request that's no longer the same.
+- **The key covers everything the model is sent.** Change the system prompt, a tool's description or one word of the conversation, and the key changes, so a stale answer can't be replayed for a request that's no longer the same.
 - **A replay miss is an error, never a silent live call.** Otherwise "replay" quietly turns into "live" and your free, repeatable run is neither.
 
 Tools are *not* cached: replay runs the real tools. So a recording replays only if the tools give the same results as before. Section 6.3 shows what happens when they don't.
+
+**What replay does and doesn't test.** Replay checks *your code* against known model behaviour: the tools, the loop, the graders and everything downstream of the model run for real, on recorded traces. It doesn't test the model again. The key is a hash of four things: the model's name as a string (such as `qwen3.5:4b`), the system prompt, the messages and the tool descriptions. Anything outside those four can change without invalidating a recording, and the old response will still replay:
+
+- the **provider**: the same model name served by a different provider shares the same keys;
+- **request settings** that aren't sent as part of those four, such as `max_tokens`;
+- **the model behind the name**: re-pulling `qwen3.5:4b` after its publisher updates it, or a hosted provider changing what a model id serves;
+- the **adapter code** that turns Kestrel's messages into the provider's format.
+
+If any of these changes, replay keeps passing on the old answers. Only a fresh recording (`KESTREL_EVAL_CACHE=record` with an empty or new cache folder) measures the new model or setting. A stricter key would add the provider, the settings and a model digest, and that is on the backlog. Until then, re-record deliberately whenever the model, provider or settings change.
 
 ## 4. Real example: the DPD chatbot (January 2024)
 
@@ -382,7 +391,7 @@ We don't fix any of this in this chapter, except the timeout, which was a bug in
 - **Looking at final answers only.** The cause is usually in the middle of the transcript: a search not made, a tool result ignored.
 - **Unrecorded live runs.** If you can't replay it, you can't compare against it, and you'll pay for it again every time.
 - **A replay that falls back to the live model on a miss.** It silently stops being a replay. Fail loudly instead.
-- **A cache key that misses part of the request.** Edit the prompt, replay, and you get the old prompt's answers.
+- **A cache key that misses part of the request.** Edit the prompt, replay, and you get the old prompt's answers. Kestrel's key covers the prompt but not the provider, request settings or model weights, so re-record when those change.
 - **Tuning on the test split.** Then the test split is just more dev data.
 - **Labels without notes.** "fail" alone can't be checked, argued with or turned into a grader.
 - **Trusting one person's labels as truth.** They're a baseline judgement. Keep them in the repo and expect disagreement.

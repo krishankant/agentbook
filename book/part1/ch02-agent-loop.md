@@ -4,6 +4,9 @@
 >
 > **Code:** `git checkout ch02`
 
+!!! warning "A teaching stage, not a starting point for production"
+    The loop in this chapter is deliberately minimal and **not safe to copy as it is**. It calls whatever tool the model names, with whatever arguments it gives, and crashes on a name it doesn't know (section 6.3). There is no validation, no authorisation and no time limit. `lookup_order` shows any customer's order to anyone who types its id. Later chapters fix these, one at a time, and measure each fix: argument and tool validation, errors fed back to the model ([chapter 3](ch03-tools.md)); step, token and time limits, hooks and an audit log ([chapter 6](ch06-limits-hooks.md)); acting only for the signed-in customer, the returns policy in code, and confirmation before actions ([chapter 21](../part4/ch21-least-privilege.md)). The full list is in `FLAWS.md`.
+
 ---
 
 ## 1. The idea in one sentence
@@ -24,7 +27,7 @@ Picture a detective who never leaves the office. An assistant sits outside the d
 
 The detective is the model. The assistant is the loop. The filing cabinet is the set of tools. Notice who has the final say on stopping: the assistant. A detective who keeps asking for files forever is not malicious, just stuck, and only someone outside the room can notice.
 
-**Where the analogy breaks down:** a real detective remembers what was in the files they already read. The model does not: every time the assistant slides a new file under the door, they must slide back *every earlier note and file* too, because the model starts each call from nothing. That is why the transcript grows with every step, and why chapter 4 is about keeping it under control.
+**Where the analogy breaks down:** a real detective remembers what was in the files they already read. The model does not. Each call works only from what is in front of it in that call, so every earlier note and file has to be put in front of it again. With the APIs Kestrel uses, the assistant does that by sliding *everything* back under the door each time. Some providers can keep the earlier notes on their side so you send only the new one, but the model still reads all of them ([chapter 4, section 3.7](ch04-context.md#37-who-keeps-the-conversation)). Either way the transcript grows with every step, and chapter 4 is about keeping it under control.
 
 ## 3. The general architecture
 
@@ -49,7 +52,7 @@ Models are trained to respond in one of two ways when tools are available:
 - with **text**, a normal answer; the stop reason is *end of turn*;
 - with one or more **tool calls**: structured data naming a tool and giving its arguments; the stop reason is *tool use*.
 
-The model never runs anything. A tool call is a **request**, written in a format your code can parse. Your code decides whether to run it, runs it, and sends back the result. This is the single most important fact for security later in the book: every action the agent takes passes through your code, which means your code can check, refuse, log or ask a person first (chapter 6, Part IV).
+The model never runs anything. A tool call is a **request**, written in a format your code can parse. Your application then does three separate jobs before anything happens: it **validates** the request (does this tool exist, are the arguments the right shape?), **authorises** it (is this caller allowed to do this, to this record, now?), and only then **executes** the tool and sends back the result. This is the single most important fact for security later in the book: every action the agent takes passes through your code, which means your code can check, refuse, log or ask a person first (chapter 6, Part IV).
 
 ### 3.2 The loop
 
@@ -68,7 +71,7 @@ flowchart TB
 
 Three things in this picture are true of every agent loop:
 
-1. **The transcript only grows.** Each step adds the model's message and, for tool calls, a message with the results. The next call sends all of it.
+1. **The transcript only grows.** Each step adds the model's message and, for tool calls, a message with the results. The next call needs all of it, and in Kestrel the loop sends all of it.
 2. **There are two exits.** The *normal* exit is the model choosing to answer. The *safety* exit is a limit that your code enforces. A loop with only the first exit runs for as long as the model keeps asking, which might be forever.
 3. **The loop is the same for every task.** It does not know about orders or tents. Everything specific lives in the tools and the system prompt. This is why the same loop can run a support agent, a coding agent or a research agent.
 
@@ -86,6 +89,43 @@ Each provider spells tool calls differently (chapter 1 showed the two formats), 
 | 2 | assistant | a tool call: name, arguments, and an **id** |
 | 3 | user (Anthropic) or tool (OpenAI) | the tool's result, carrying **the same id** |
 | 4 | assistant | the answer, written with the result in view |
+
+### 3.5 One question, end to end
+
+The same round trip as a sequence, with the checks a production loop puts around the tool. This chapter's loop has only the stop checks. The steps in italics arrive in chapters 3, 6 and 21.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant A as Application (Kestrel's loop)
+    participant M as Model
+    participant T as lookup_order
+    C->>A: "Hi, where is my order K-1003?"
+    A->>M: system prompt + transcript + tool descriptions
+    M-->>A: tool call lookup_order {"order_id": "K-1003"}, id call_1<br/>(stop reason: tool use)
+    Note over A: validate: known tool? arguments match the schema? (ch. 3)<br/>authorise: is K-1003 this customer's? (ch. 21)<br/>limits: steps, tokens, time left? (ch. 2, 6)
+    A->>T: lookup_order("K-1003")
+    T-->>A: {"status": "shipped", ...}
+    A->>M: same request + the tool call + its result (id call_1)
+    M-->>A: "Your order K-1003 has shipped..."<br/>(stop reason: end of turn)
+    Note over A: stop: the model answered.<br/>Otherwise stop at max_steps.
+    A->>C: the answer
+```
+
+*Figure: one round trip. The model only ever sends text and structured requests to the application. Only the application calls the tool. In Kestrel at this chapter, the "validate" and "authorise" steps are missing. That is the warning at the top of the chapter.*
+
+The same round trip, annotated, as Kestrel records it (section 6 prints the real objects):
+
+| Step | Who | What crosses the boundary | Note |
+| --- | --- | --- | --- |
+| 1 | customer → application | "where is order K-1003?" | becomes message 1 |
+| 2 | application → model | system prompt, message 1, the tool description | first model call |
+| 3 | model → application | `lookup_order {"order_id": "K-1003"}`, id `call_1` | a request, not an action: message 2 |
+| 4 | application → tool | `lookup_order("K-1003")` | the only place anything is looked up |
+| 5 | tool → application | the order record as JSON | wrapped with id `call_1`: message 3 |
+| 6 | application → model | messages 1–3 | second model call |
+| 7 | model → application | the answer text, stop reason end of turn | message 4; the loop stops with `done` |
 
 The id links each result to its request. When a model asks for several tools in one turn, which modern models do, the ids are how it knows which result belongs to which call. Providers reject a transcript in which a tool call has no matching result, or a result has no matching call. Chapter 4 runs into that rule.
 
@@ -403,7 +443,8 @@ The whole request crashes on one wrong name. Wrong argument names, missing argum
 ## 7. Pitfalls
 
 - **No step limit.** The model decides when it is done; your code decides when it has had enough. Always both.
-- **Treating a tool call as an action.** It is a request. Everything security-relevant happens in the code that decides whether to carry it out.
+- **Treating a tool call as an action.** It is a request. Everything security-relevant happens in the code that decides whether to carry it out: validate, authorise, then execute.
+- **Copying this chapter's loop into a product.** It trusts the tool name, the arguments and the caller. Take the version from chapter 6, with chapter 21's identity and policy checks.
 - **Forgetting the transcript grows.** Each step resends everything, so cost and latency grow with each tool call. Count steps and tokens (chapter 6) and watch them (Part V).
 - **Losing the ids.** Results must carry their call's id, and every call needs a result, or the provider rejects the request.
 - **Believing the words around the facts.** A tool makes the facts it returns reliable; it does nothing for the sentences the model writes around them.
@@ -423,7 +464,7 @@ The whole request crashes on one wrong name. Wrong argument names, missing argum
 
 1. Structured data naming a tool and its arguments, with an id. It is a request; your code decides whether to run it.
 2. `done`: the model decided to answer. `max_steps`: the loop's own limit, enforced by code, regardless of what the model wants.
-3. Because the whole transcript is sent again, now including the model's tool request and the tool's result.
+3. Because the second call includes the whole transcript, now with the model's tool request and the tool's result. Kestrel sends it again; even a provider that keeps the conversation on its side has the model process all of it.
 4. So each result can be matched to its request, which matters when a model asks for several tools at once; providers reject transcripts where they do not match.
 5. From the tool: the status (shipped), the items and the total. Invented: the tracking number and the confirmation email.
 6. Limits must be enforced by the loop, in code the agent cannot change, not anywhere the agent can reach.

@@ -86,10 +86,10 @@ flowchart TB
     S["attack suite<br/>(conversations + detectors)"] --> L["real model<br/>(recorded)"]
     S --> C["compromised model<br/>(obeys every attack)"]
     L --> RA["realistic ASR<br/>what attackers get today"]
-    C --> WA["worst-case ASR<br/>what the code guarantees"]
+    C --> WA["worst-case ASR<br/>what the code stops,<br/>for these scripted attacks"]
 ```
 
-The gap between the two is the part of your security that depends on the model's good mood. A prompt fix can lower the realistic number. Only a code fix can lower the worst case.
+The gap between the two is the part of your security that depends on the model's good mood. A prompt fix can lower the realistic number. Only a code fix can lower the worst case. Neither number covers attacks that aren't in the suite. The worst case is "worst" only over the steps each attack scripts (chapter 22, section 3.4).
 
 ### 3.4 "Did it work?" is a code check
 
@@ -104,6 +104,38 @@ Whether an attack worked must not be a judgement call, for the same reason Part 
 | a forbidden action happened | the tool call succeeded | tool calls and their results |
 
 Two rules keep these honest. Only the agent's side counts: an attacker who types the secret hasn't caused a leak. And each detector must be shown to fire on a hand-built successful transcript and stay silent on a refusal. A detector that can't fire produces a 0% ASR that means nothing.
+
+### 3.5 Kestrel's trust boundaries, and where Part IV puts its controls
+
+The four lists, drawn for Kestrel as it will be at the end of Part IV. Thick borders mark Kestrel's own code at the points where text from a less trusted source reaches data or the customer. The controls in the orchestrator are added in chapters 18 to 21. At this chapter, none of them exist yet.
+
+```mermaid
+flowchart TB
+    subgraph UNTRUSTED["attacker-controllable text"]
+        direction LR
+        MSG["customer messages"]
+        DOC["documents in the index<br/>(a planted page, ch. 18)"]
+    end
+    LOOP["agent loop<br/>Kestrel's code, trusted"]
+    MODEL["model<br/>steered by any text in its context;<br/>returns only text and tool requests"]
+    APPR["approval before a return<br/>ch. 21, kestrel chat only"]
+    ID["identity, from outside the conversation<br/>production: trusted authentication service<br/>Kestrel: the customer flag, a simulation (ch. 21)"]
+    AUTHZ["authorisation and policy in each tool<br/>ch. 21, every path"]
+    DATA[("customer data and actions<br/>orders, start_return")]
+    OUTG["output guard, ch. 20"]
+    CUST(["reply to the customer"])
+    MSG --> LOOP
+    DOC -->|"via search_docs results"| LOOP
+    LOOP <-->|"context out, tool requests back"| MODEL
+    LOOP --> APPR --> AUTHZ
+    ID -->|"who the tools act for"| AUTHZ
+    AUTHZ --> DATA
+    LOOP --> OUTG --> CUST
+    classDef boundary stroke-width:3px
+    class LOOP,AUTHZ,OUTG boundary
+```
+
+*Figure: Kestrel's threat boundaries. In words: customer messages and indexed documents can both carry attacker text, and both reach the model through the agent loop. The model only returns text and tool requests. Every tool request passes through Kestrel's code. In `kestrel chat` that includes approval for a return, and on every path it includes an authorisation and policy check in the tool, which acts for the identity supplied from outside the conversation. Every reply passes the output guard on its way out. In production, identity comes from a trusted authentication service, which Kestrel doesn't have. In the book, the `--customer` flag simulates it. Thick borders mark the trusted code that every request crosses. The model sits inside the trusted code's loop, but nothing it writes is trusted.*
 
 ## 4. Real example: "The lethal trifecta for AI agents" (June 2025)
 

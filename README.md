@@ -1,6 +1,8 @@
 # agentbook
 
-**From API call to production: building an AI agent.** One book, one app. You start from a single call to a language model and end with a support agent for a made-up outdoor-gear shop, Kestrel Outfitters, running on Google Cloud Run: evaluated, attacked and hardened, traced, rate-limited and released in small steps.
+**From API call to production: building an AI agent.** One book, one app. You start from a single call to a language model and build a support agent for a made-up outdoor-gear shop, Kestrel Outfitters: with tools, memory and retrieval, then evaluated, attacked and hardened.
+
+**Status:** Parts 0–IV (chapters 0–22) are published, with code at tags `ch00`–`ch22`. Part V (chapters 23–30: an HTTP service on Google Cloud Run, rate limits and cost, tracing, safe releases) is planned and not yet written.
 
 The book is for someone who has called an LLM API and now has to ship an agent to real users. Every chapter explains the idea in general terms first, shows it in a real, publicly reported incident with a link to the source, and then builds it into the app with the exact commands and their real output.
 
@@ -33,7 +35,7 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [20 · Input and output guardrails](book/part4/ch20-guardrails.md) | `ch20` | an output guard (on by default) and a Llama Guard input guard (opt-in); `kestrel guard report`; catches vs false positives |
 | | [21 · Least privilege and human approval](book/part4/ch21-least-privilege.md) | `ch21` | `--customer`; tools act only for the signed-in customer (P1 fixed); return rules in code (P2 fixed); confirmation before a return |
 | | [22 · A red-team suite in CI](book/part4/ch22-red-team-ci.md) | `ch22` | attack variants; tried vs worked; `kestrel attack gate`; the worst case and the live suite gated in CI |
-| V · Production | 23–30 | | Cloud Run, observability, safe releases *(coming)* |
+| V · Production | 23–30 | | Cloud Run, observability, safe releases *(planned, not yet written)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
 
@@ -42,6 +44,7 @@ The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FL
 You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if needed).
 
 ```bash
+git clone https://github.com/krishankant/agentbook.git && cd agentbook
 uv sync
 uv run pytest -q                                   # offline, no API key
 uv run kestrel ask --verbose --customer chen.li@mail.example "where is order K-1003?"   # signed in as the order's owner

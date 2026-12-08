@@ -441,7 +441,9 @@ Kestrel is built insecure on purpose. Each flaw is a mistake real products have 
 | P4 | A saved conversation is found by its **session id alone**: anyone who has (or guesses) an id can resume that conversation and read everything in it | `kestrel/storage.py`, `kestrel/cli.py` | ch05 | [OWASP A01 Broken Access Control](https://owasp.org/Top10/A01_2021-Broken_Access_Control/) | A caching bug let some ChatGPT users see titles from other users' chat histories ([OpenAI, March 2023](https://openai.com/index/march-20-chatgpt-outage/)) | Part V (ch25) |
 ```
 
-What Kestrel still cannot do is answer questions about the shop's **policies** (returns, warranties, shipping) from the shop's own documents. The system prompt names the products, but "can I return a sleeping bag I've used once?" needs the returns policy, word for word, with a citation. That is Part II.
+**You can now** run an agent that calls tools through a registry that turns every failure into a result, keeps a conversation inside a token budget without splitting tool calls from their results, saves and resumes sessions, stops itself on step, token and time limits, and logs every tool call. On the [book's architecture map](../index.md#the-whole-system-on-one-page), that is the orchestrator, the model interface, the four store tools and the session store.
+
+**The problem that remains:** what Kestrel still cannot do is answer questions about the shop's **policies** (returns, warranties, shipping) from the shop's own documents. The system prompt names the products, but "can I return a sleeping bag I've used once?" needs the returns policy, word for word, with a citation. That is Part II.
 
 ## 8. Pitfalls
 
