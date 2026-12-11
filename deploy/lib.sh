@@ -1,5 +1,7 @@
 # Shared by deploy/*.sh (chapter 25). Works in bash 3.2 (macOS) and later.
 set -euo pipefail
+# Never stop silently: name the line (not the command, which could hold a value).
+trap 'echo "deploy: stopped at line $LINENO of $(basename "$0") (exit $?)" >&2' ERR
 
 REGION="${KESTREL_REGION:-us-central1}"
 SERVICE=kestrel

@@ -24,7 +24,8 @@ create_secret() {  # name, then the value on standard input
 }
 if ! exists gcloud secrets describe kestrel-openai-key --project="$PROJECT"; then
   if [ "${DRY_RUN:-0}" = 1 ]; then key="(not needed for a dry run)"
-  elif [ -t 0 ]; then printf 'Model API key (not shown): ' >&2; IFS= read -rs key; echo >&2; else IFS= read -r key; fi
+  elif [ -t 0 ]; then printf 'Model API key (not shown): ' >&2; IFS= read -rs key || true; echo >&2
+  else IFS= read -r key || true; fi  # read fails at a last line with no newline, but still sets key
   [ -n "$key" ] || die "no API key given"
   printf '%s' "$key" | create_secret kestrel-openai-key
   unset key

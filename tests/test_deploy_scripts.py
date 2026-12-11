@@ -143,3 +143,10 @@ def test_up_dry_run_on_a_fresh_project_changes_nothing(stub):
 def test_down_dry_run_shows_role_removals(stub):
     p, _ = run(stub, "down.sh", "--dry-run", "--yes")
     assert p.stdout.count("remove-iam-policy-binding") == 3
+
+
+def test_up_accepts_a_key_without_a_final_newline(stub):
+    # printf '%s' "$K" > file writes no newline; read returns 1 at end of input but has the key
+    p, calls = run(stub, "up.sh", stdin="sk-SECRET-123", STUB_MISSING="secrets describe")
+    assert p.returncode == 0, p.stderr
+    assert "sk-SECRET-123" in (stub / "stdin").read_text().splitlines()
