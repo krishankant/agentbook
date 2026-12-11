@@ -394,7 +394,7 @@ What the app should *do* about a corrupt session is a product decision: here it 
 
 Look at `_chat` again: `store.load_session(session_id)`, with the id straight from the command line. Anyone who has a session id, because it was in a URL, a log file, a screenshot or a support email, can resume that conversation and read the whole thing back, including another customer's order details from chapter 3's flaw P1. Asked "what was in my earlier messages?", the model will happily summarise them for whoever is typing.
 
-On a laptop, where only you run `kestrel chat`, this is harmless. In Part V, when sessions are reached over the internet, it is the difference between a support chat and a data leak. The fix there is to tie each session to an authenticated user and check that link on every load. The ledger now has four entries:
+On a laptop, where only you run `kestrel chat`, this is harmless. In Part V, when sessions are reached over the internet, it is the difference between a support chat and a data leak. The fix there is to tie each session to an authenticated user and check that link on every load ([chapter 23](../part5/ch23-serving.md#63-the-fix-every-conversation-has-an-owner) does exactly that). The ledger now has four entries:
 
 ```markdown title="FLAWS.md"
 # Planted flaws

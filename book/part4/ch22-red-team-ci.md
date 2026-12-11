@@ -471,7 +471,7 @@ What Part IV showed:
 
 **You can now** threat-model an agent in four lists, measure each attack against a real model and against a fully compromised one, add guards and least-privilege controls and measure what each changes, and keep the gains with an attack gate in CI. On the [architecture map](../index.md#the-whole-system-on-one-page), that is the security checks, identity, approval and the output guard.
 
-**What remains open:** P4 (sessions found by id alone) is unfixed in the published code. Its fix is planned for Part V, which isn't written yet, so don't expose `kestrel chat` sessions to anyone you don't trust with all of them. Also open: the model still writes whatever a planted page tells it to, within the limits the tools now set.
+**What remains open at `ch22`:** P4 (sessions found by id alone), so don't expose `kestrel chat` sessions at this tag to anyone you don't trust with all of them. [Chapter 23](../part5/ch23-serving.md) fixes it. Also open: the model still writes whatever a planted page tells it to, within the limits the tools now set.
 
 ## 8. Pitfalls
 

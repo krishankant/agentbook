@@ -4,20 +4,20 @@ These are items found in the 2026-12-08 editorial pass ([`audit.md`](audit.md)) 
 
 ## Technical (code)
 
-**B-T1 · Escape model output everywhere it reaches a terminal.** The confirmation prompt now escapes control and format characters (`kestrel/security/approval.py`, `shown()`). The rest of the CLI output does not: model replies in `kestrel/cli.py` (`_ask`, `_chat`), tool results under `--verbose`, `eval show`, and `attack` transcripts. The fix is to route those through `shown()`, or a variant that keeps newlines, and add a test with `\x1b[2K\r` in a fake model reply. ch21's correction note promises this item.
+**B-T1 · Escape model output everywhere it reaches a terminal.** **Done in ch23:** replies, tool results, `eval show` and `eval judge` go through `shown(..., keep_newlines=True)`; tests in `tests/test_cli.py`. The confirmation prompt now escapes control and format characters (`kestrel/security/approval.py`, `shown()`). The rest of the CLI output does not: model replies in `kestrel/cli.py` (`_ask`, `_chat`), tool results under `--verbose`, `eval show`, and `attack` transcripts. The fix is to route those through `shown()`, or a variant that keeps newlines, and add a test with `\x1b[2K\r` in a fake model reply. ch21's correction note promises this item.
 
 **B-T2 · A stricter replay cache key.** `kestrel/evals/cache.py` `cache_key` hashes the model name, system, messages and tools. It leaves out the provider, `max_tokens` and other request settings, the served model's digest (for Ollama, `ollama show --modelfile` or the `/api/show` digest), and the adapter version. A changed provider or model can therefore replay stale responses and pass CI (described in ch12 and ch16). The fix is to add the provider and the settings to the key, and record the digest beside each entry so that replay can warn when it differs. Changing the key invalidates every recorded response, so this needs a re-record. Do it as a new chapter step, never by editing history.
 
-**B-T3 · Approval on every path, after the policy check.** Only `kestrel chat` installs `confirm_actions`. `ask`, `eval run` and `attack run` start allowed returns without asking (ch21, "Where approval applies"). Approval is also asked before `start_return` checks eligibility, so the customer can approve something that then fails. Options:
+**B-T3 · Approval on every path, after the policy check.** **Done in ch23 for the web (option c, with b):** `PendingActions` checks the policy before asking and runs a confirmed action once, for its owner only. `ask`, `eval run` and `attack run` still start allowed returns without asking; that remains open. Only `kestrel chat` installs `confirm_actions`. `ask`, `eval run` and `attack run` start allowed returns without asking (ch21, "Where approval applies"). Approval is also asked before `start_return` checks eligibility, so the customer can approve something that then fails. Options:
 - (a) enforce in `build_agent` with a non-interactive policy (deny, or queue a pending action);
 - (b) dry-run the policy check before asking;
 - (c) for a web service, store the pending action server-side and confirm with a separate request.
 
 Part V's service needs (c).
 
-**B-T4 · Fail the build on unrendered placeholders.** The strict MkDocs build accepted the literal `@@file …@@` in ch04. A one-line check, `grep -rn '@@file' book/ && exit 1`, belongs in CI next to `tools/check_listings.py`.
+**B-T4 · Fail the build on unrendered placeholders.** **Done in ch23:** a CI step fails on `@@file` in `book/`. The strict MkDocs build accepted the literal `@@file …@@` in ch04. A one-line check, `grep -rn '@@file' book/ && exit 1`, belongs in CI next to `tools/check_listings.py`.
 
-**B-T5 · P4 (FLAWS.md): a saved conversation is found by its session id alone.** Still open and planned for Part V (ch25). Keep FLAWS.md, the ch22 recap and the index in step when it lands.
+**B-T5 · P4 (FLAWS.md): a saved conversation is found by its session id alone.** **Done in ch23** (earlier than planned): sessions are keyed by owner; FLAWS.md, the ch22 recap and the index updated. Still open and planned for Part V (ch25). Keep FLAWS.md, the ch22 recap and the index in step when it lands.
 
 ## Content
 
@@ -55,7 +55,7 @@ Planned chapters, from `docs/superpowers/specs/2026-12-06-agentbook-design.md`:
 - 29 Quality in production and incident response
 - 30 Launch checklist
 
-P4 (sessions found by id alone) is to close in ch25. A real sign-in that replaces the `--customer` simulation belongs with ch23–25 too: the spec names app-level controls, but not an authentication chapter, so decide where it lives before writing ch23. Part V is the only part that needs a paid account; the spec requires asking before any real deploy.
+P4 closed in ch23, together with app-level sign-in (emailed one-time code, signed cookie), decided by the author on 2026-12-11. Part V is the only part that needs a paid account; the spec requires asking before any real deploy.
 
 Each chapter needs:
 - a tag;

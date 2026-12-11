@@ -5,9 +5,9 @@ You have called a language model from code. You sent a prompt, got text back, ma
 This book takes you there with one app, built one chapter at a time.
 
 !!! info "Publication status"
-    **Published: Parts 0–IV, chapters 0–22.** Each chapter has its code at a git tag, from `ch00` to `ch22`.
+    **Published: Parts 0–IV and chapter 23**, with code at git tags `ch00` to `ch23`.
 
-    **Planned, not yet written: Part V, chapters 23–30** (an HTTP service, Cloud Run, rate limits and cost, tracing, safe releases). No Part V code exists yet. Where earlier chapters mention Part V, they describe the plan.
+    **Being written: the rest of Part V, chapters 24–30** (packaging, Cloud Run, rate limits and cost, tracing, safe releases, incidents, launch). Where earlier chapters mention those, they describe the plan.
 
 ## What you can build now
 
@@ -21,13 +21,13 @@ By the end of chapter 22 you have a support agent for **Kestrel Outfitters**, a 
 
 It runs against a fake model with no API key, against a free local model through [Ollama](https://ollama.com), or against a hosted model if you have a key.
 
-## What Part V will add (planned)
+## Part V: production
 
-Part V is planned to put the same agent behind an HTTP service on **Google Cloud Run**, add rate limits and a cost cap, tracing, logs and alerts, and release changes in small, reversible steps. Until those chapters are published, read anything the earlier chapters say about Part V as intent, not something you can run.
+[Chapter 23](part5/ch23-serving.md) puts the agent behind an HTTP service with a chat page, streaming, retries and real sign-in, and fixes P4. The rest of Part V, being written, packages it and runs it on **Google Cloud Run**, adds rate limits and a cost cap, tracing, logs and alerts, and releases changes in small, reversible steps. Until those chapters are published, read anything the earlier chapters say about them as intent, not something you can run.
 
 ## The whole system on one page
 
-The map below shows the major components and which chapters build them. Solid boxes exist in the code at `ch22`. Dashed boxes, labelled *planned*, don't exist yet. Arrows show requests and data. The table after the map gives the detail.
+The map below shows the major components and which chapters build them. Solid boxes exist in the code at `ch23`. Dashed boxes, labelled *planned*, don't exist yet. Arrows show requests and data. The table after the map gives the detail.
 
 ```mermaid
 flowchart LR
@@ -35,8 +35,8 @@ flowchart LR
         direction TB
         C(["customer"])
         CLI["kestrel ask / chat<br/>command line<br/>ch. 1, 5"]
-        WEB["web service<br/>on Cloud Run<br/>planned, Part V"]
-        ID["identity: customer flag<br/>simulated, ch. 21"]
+        WEB["web service, sign-in<br/>ch. 23; on Cloud Run<br/>planned, ch. 25"]
+        ID["identity: signed cookie<br/>ch. 23; CLI flag, ch. 21"]
     end
     LOOP["orchestrator:<br/>the agent loop<br/>context, limits, hooks<br/>ch. 2–6"]
     subgraph USE["what the loop uses"]
@@ -53,9 +53,9 @@ flowchart LR
         OPS["tracing, rate limits,<br/>cost caps, releases<br/>planned, Part V"]
     end
     C --> CLI
-    C -.-> WEB
+    C --> WEB
     CLI --> LOOP
-    WEB -.-> LOOP
+    WEB --> LOOP
     ID --> LOOP
     LOOP <--> MODEL
     LOOP --> TOOLS
@@ -65,23 +65,24 @@ flowchart LR
     CHECKS -. "replay and attack" .-> LOOP
     LOOP -.-> OPS
     classDef planned stroke-dasharray: 6 4
-    class WEB,OPS planned
+    class OPS planned
 ```
 
-*Figure: Kestrel's architecture at `ch22`. In words: a customer uses the command line, which runs the orchestrator, the agent loop. The loop calls a model through one interface (a fake model, Ollama, Anthropic or OpenAI) and runs the tools the model asks for. The store tools act only for the customer named by a simulated sign-in, apply the returns policy in code, and in `kestrel chat` ask before starting a return. `search_docs` queries an index of the shop's documents. Conversations are saved in SQLite. An output guard checks every reply. Evaluations and attacks run the same loop on recorded or simulated model responses, and gate every change in CI. Dashed and planned for Part V: a web service on Cloud Run, and tracing, rate limits, cost caps and staged releases.*
+*Figure: Kestrel's architecture at `ch23`. In words: a customer uses the command line or the web service (chapter 23), which signs customers in with an emailed code and keeps each conversation under its owner. Either one runs the orchestrator, the agent loop. The loop calls a model through one interface (a fake model, Ollama, Anthropic or OpenAI) and runs the tools the model asks for. The store tools act only for the customer named by a simulated sign-in, apply the returns policy in code, and in `kestrel chat` ask before starting a return. `search_docs` queries an index of the shop's documents. Conversations are saved in SQLite. An output guard checks every reply. Evaluations and attacks run the same loop on recorded or simulated model responses, and gate every change in CI. Dashed and planned for the rest of Part V: Cloud Run, tracing, rate limits, cost caps and staged releases.*
 
-| Component | Where in the code | Chapters | Status at `ch22` |
+| Component | Where in the code | Chapters | Status at `ch23` |
 | --- | --- | --- | --- |
-| Command line (`ask`, `chat`, `search`, `index`, `eval`, `attack`) | `kestrel/cli.py` | 1–22 | built |
+| Command line (`ask`, `chat`, `search`, `index`, `eval`, `attack`, `serve`, `sessions`) | `kestrel/cli.py` | 1–23 | built |
 | Orchestrator: loop, context budget, limits, hooks, audit log | `kestrel/loop.py`, `context.py`, `hooks.py` | 2, 4, 6 | built |
 | Model interface and adapters | `kestrel/models/` | 1 | built (fake, Ollama, Anthropic, OpenAI) |
 | Store tools and tool registry | `kestrel/tools.py` | 3, 21 | built |
-| Session storage | `kestrel/storage.py` | 5 | built (SQLite); a shared store is planned for Part V |
+| Session storage | `kestrel/storage.py` | 5, 23 | built (SQLite), keyed by owner (P4 fixed, ch. 23); Firestore planned for ch. 25 |
 | Retrieval: chunks, BM25, vectors, fusion, reranker, citations | `kestrel/knowledge/` | 7–11 | built |
 | Evaluation: dataset, record/replay, graders, judge, gate | `kestrel/evals/`, `evals/` | 12–16 | built |
-| Security: attacks, compromised model, guards, identity, approval, red-team gate | `kestrel/security/` | 17–22 | built; identity is simulated (`--customer`) |
+| Security: attacks, compromised model, guards, identity, approval, red-team gate | `kestrel/security/` | 17–23 | built; approval over the web waits for a Confirm request (ch. 23) |
 | CI | `.github/workflows/ci.yml` | 16, 22 | built |
-| HTTP service on Cloud Run, shared session store (P4, sessions found by id alone, is planned to close here); how real users sign in is still to be designed | none yet | Part V | planned |
+| HTTP service: streaming, retries, sign-in, chat page | `kestrel/web/`, `kestrel/resilience.py` | 23 | built |
+| Packaging, Cloud Run, a shared session store | none yet | 24–25 | planned |
 | Tracing, logs, alerts, rate limits, cost caps, staged releases | none yet | Part V | planned |
 
 Each part's recap ([I](part1/ch06-limits-hooks.md#7-part-i-recap-the-agent-so-far), [II](part2/ch11-grounded-citations.md#7-part-ii-recap-kestrels-knowledge), [III](part3/ch16-ci-gate.md#7-part-iii-recap-measuring-kestrel), [IV](part4/ch22-red-team-ci.md#7-part-iv-recap)) says which of these boxes that part added.
@@ -97,7 +98,7 @@ Every line of the app is written in this book. Nothing comes from an agent frame
 | **II · Knowledge** | 7–11 | Retrieval over the shop's documents: parsing, chunking, embeddings, hybrid search, reranking, cited answers | published |
 | **III · Quality** | 12–16 | Error analysis, test datasets, code graders, model graders, and evals that gate every change | published |
 | **IV · Security** | 17–22 | A threat model, real attacks against our own agent, guardrails, least privilege, a red-team suite | published |
-| **V · Production** | 23–30 | An HTTP service, packaging, Cloud Run, rate limits and cost, tracing and alerts, safe releases, incidents, launch | planned |
+| **V · Production** | 23–30 | An HTTP service, packaging, Cloud Run, rate limits and cost, tracing and alerts, safe releases, incidents, launch | 23 published; 24–30 being written |
 
 Most chapters follow the same five steps: **the idea in one sentence**, **an everyday analogy** (and where it stops working), **the general architecture** that applies to any LLM app, **a real, publicly reported example** with a link to the source, and then **the build step** on Kestrel with the exact commands and the output they printed. Every chapter also follows **one specific case** from start to finish, and ends with a **self-check**, a list of **key terms**, and the **sources** it relied on.
 
