@@ -59,6 +59,7 @@ flowchart TB
         B3(["a stranger"]) --> S
         S --> A2["the same agent"]
     end
+    before ~~~ after
 ```
 
 *Figure: from one trusted user at a terminal to many untrusted users at one server. In words: before this chapter, the only person who could reach Kestrel was the one typing at the terminal, and `--customer` said who they were. From now on, anyone who can reach the server can send it anything, so the service must work out who each request is from, and keep each person's conversations apart.*
@@ -124,16 +125,16 @@ sequenceDiagram
     participant B as browser
     participant S as /chat
     participant A as agent (worker thread)
-    B->>S: POST /chat {"message": "Do you sell a winter sleeping bag?"}
-    S-->>B: data: {"type": "session", "id": "s-…"}
+    B->>S: POST /chat (the message)
+    S-->>B: session id
     S->>A: run the turn
-    A-->>S: step: call search_docs
-    S-->>B: data: {"type": "step", "kind": "call", "tool": "search_docs"}
-    A-->>S: step: result search_docs
-    S-->>B: data: {"type": "step", "kind": "result", "tool": "search_docs"}
+    A-->>S: calls search_docs
+    S-->>B: step: call search_docs
+    A-->>S: search_docs returned
+    S-->>B: step: result search_docs
     A-->>S: answer
-    S-->>B: data: {"type": "answer", "text": "…", "citations": [...]}
-    S-->>B: data: {"type": "done", "stopped": "done"}
+    S-->>B: answer, citations
+    S-->>B: done
 ```
 
 *Figure: one turn as a stream. In words: the server first sends the session id, so the page can continue the conversation later. It then runs the agent and passes on a short event each time a tool is called or returns, then the answer with its citations, then "done" with the reason the turn stopped.*
@@ -285,8 +286,7 @@ Two layers stop it:
 flowchart TB
     T["model reply<br/>&lt;img src=x onerror=…&gt;"] --> J["JSON event<br/>(text, not markup)"]
     J --> P["page.js: textContent<br/>shown as characters"]
-    P --> C{"anything slipped through?"}
-    C --> CSP["Content-Security-Policy<br/>no inline script, no outside images"]
+    P -- "if a bug lets markup through" --> CSP["Content-Security-Policy<br/>no inline script, no outside images"]
 ```
 
 *Figure: two layers between model text and the browser. In words: the reply travels as a JSON string and the page writes it with `textContent`, which shows characters and never parses HTML. Behind that, the Content-Security-Policy header forbids the page to run inline script or load images from anywhere but its own server. A mistake in the first layer still meets the second.*
@@ -329,13 +329,13 @@ sequenceDiagram
     participant B as browser
     participant S as service
     participant O as outbox (email)
-    B->>S: POST /auth/start {"email": "ana.ruiz@mail.example"}
-    S->>O: code 560148 to ana.ruiz@mail.example
-    S-->>B: "If that email belongs to a Kestrel account, we've sent it a code"
-    B->>S: POST /auth/verify {"email": …, "code": "560148"}
-    S-->>B: Set-Cookie: kestrel_id=<who + expiry>.<signature>
-    B->>S: POST /chat (cookie sent automatically)
-    S->>S: check signature and expiry → ana.ruiz@mail.example
+    B->>S: POST /auth/start (Ana's email)
+    S->>O: code 560148 to Ana
+    S-->>B: "if it's an account, we sent a code"
+    B->>S: POST /auth/verify (email, code)
+    S-->>B: cookie: who + expiry, signed
+    B->>S: POST /chat (cookie sent along)
+    S->>S: signature and expiry OK: Ana
 ```
 
 *Figure: signing in. In words: the customer gives their email and gets the same answer whether or not it has an account. A customer's inbox gets a code. Typing the code back proves they can read that inbox, and the server answers with a signed cookie naming them. Every later request carries the cookie, and the server checks its signature before trusting it.*
@@ -405,12 +405,13 @@ The cookie is set `HttpOnly` (page scripts can't read it, so injected script cou
 
 ```mermaid
 flowchart TB
-    subgraph old["before: owned_sessions didn't exist"]
+    subgraph old["chapters 5–22"]
         K1["session_id"] --> R1["conversation"]
     end
     subgraph new["chapter 23"]
         K2["owner + session_id"] --> R2["conversation"]
     end
+    old ~~~ new
 ```
 
 *Figure: the key that finds a conversation. In words: before, the session id alone found a conversation. Now the key is the owner and the session id together, so the same id under a different owner finds nothing.*
@@ -456,15 +457,15 @@ sequenceDiagram
     participant C as /chat
     participant P as PendingActions
     participant T as start_return
-    B->>C: "Please return K-1001 because it is too small."
-    C->>P: model calls start_return(K-1001)
-    P->>P: policy check first: is it allowed?
-    P-->>C: save action A-…, deny the call for now
-    C-->>B: data: {"type": "confirm", "action_id": "A-…", "question": "Start a return for order K-1001, reason: …"}
-    B->>P: POST /actions/A-…/confirm (Ana's cookie)
+    B->>C: return K-1001, too small
+    C->>P: model calls start_return
+    P->>P: policy allows it?
+    P-->>C: saved as A-…, call held
+    C-->>B: confirm event, question
+    B->>P: POST confirm (Ana's cookie)
     P->>T: run once
     T-->>P: R-0001
-    P-->>B: "Return R-0001 started for order K-1001."
+    P-->>B: Return R-0001 started
 ```
 
 *Figure: a return that waits for the customer. In words: when the model asks to start a return, the returns policy is checked first. If the return is allowed, the request is saved as a waiting action and the tool call is turned down for now. The page shows the question with Confirm and Cancel buttons. Confirm is a separate request, from the same signed-in customer, and runs the tool exactly once.*
