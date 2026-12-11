@@ -2,7 +2,7 @@
 
 **From API call to production: building an AI agent.** One book, one app. You start from a single call to a language model and build a support agent for a made-up outdoor-gear shop, Kestrel Outfitters: with tools, memory and retrieval, then evaluated, attacked and hardened.
 
-**Status:** Parts 0–IV (chapters 0–22) and chapter 23 are published, with code at tags `ch00`–`ch23`. The rest of Part V (chapters 24–30: packaging, Google Cloud Run, rate limits and cost, tracing, safe releases, incidents, launch) is being written.
+**Status:** Parts 0–IV (chapters 0–22) and chapters 23–24 are published, with code at tags `ch00`–`ch24`. The rest of Part V (chapters 25–30: Google Cloud Run, rate limits and cost, tracing, safe releases, incidents, launch) is being written.
 
 The book is for someone who has called an LLM API and now has to ship an agent to real users. Every chapter explains the idea in general terms first, shows it in a real, publicly reported incident with a link to the source, and then builds it into the app with the exact commands and their real output.
 
@@ -36,6 +36,7 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [21 · Least privilege and human approval](book/part4/ch21-least-privilege.md) | `ch21` | `--customer`; tools act only for the signed-in customer (P1 fixed); return rules in code (P2 fixed); confirmation before a return |
 | | [22 · A red-team suite in CI](book/part4/ch22-red-team-ci.md) | `ch22` | attack variants; tried vs worked; `kestrel attack gate`; the worst case and the live suite gated in CI |
 | V · Production | [23 · Serving](book/part5/ch23-serving.md) | `ch23` | `kestrel serve`: FastAPI, streamed steps, retries with jitter and a deadline; sign-in by emailed code and signed cookie; sessions by owner (P4 fixed); returns confirmed over HTTP |
+| | [24 · Packaging, config and secrets](book/part5/ch24-packaging-config-secrets.md) | `ch24` | a pinned, non-root `Dockerfile` with the index and models built in; `.dockerignore`; secrets only from the environment; `check_production` refuses unsafe settings at start |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(planned, not yet written)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).

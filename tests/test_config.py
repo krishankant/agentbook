@@ -91,7 +91,7 @@ def test_env_and_store_parse():
 def test_good_production_settings_pass():
     from kestrel.config import check_production, load_settings
 
-    assert check_production(load_settings(GOOD_PROD)) == []
+    assert check_production(load_settings(GOOD_PROD), env={"OPENAI_API_KEY": "sk-test"}) == []
 
 
 def test_check_production_lists_every_problem():
@@ -99,7 +99,7 @@ def test_check_production_lists_every_problem():
 
     bad = {"KESTREL_ENV": "production", "KESTREL_PROVIDER": "fake", "KESTREL_SESSION_SECRET": "short",
            "KESTREL_DEV": "1", "KESTREL_EVAL_CACHE": "replay", "KESTREL_GUARDS": "off"}
-    problems = check_production(load_settings(bad))
+    problems = check_production(load_settings(bad), env={})
     assert len(problems) == 5  # all at once, not one per restart
     text = " ".join(problems)
     for word in ("KESTREL_PROVIDER", "KESTREL_SESSION_SECRET", "KESTREL_DEV", "KESTREL_EVAL_CACHE", "KESTREL_GUARDS"):
@@ -152,3 +152,13 @@ def test_serve_starts_with_good_production_settings(monkeypatch):
         monkeypatch.setenv(k, v)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     assert main(["serve"]) == 0 and started
+
+
+def test_missing_model_key_is_a_problem():
+    from kestrel.config import check_production, load_settings
+
+    s = load_settings(GOOD_PROD)
+    assert any("OPENAI_API_KEY" in p for p in check_production(s, env={}))
+    assert check_production(s, env={"OPENAI_API_KEY": "sk-test"}) == []
+    a = load_settings({**GOOD_PROD, "KESTREL_PROVIDER": "anthropic", "KESTREL_MODEL": ""})
+    assert any("ANTHROPIC_API_KEY" in p for p in check_production(a, env={}))

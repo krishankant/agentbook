@@ -231,9 +231,8 @@ def _serve(args) -> int:
 
     import uvicorn
 
-    from kestrel.web.app import create_app
-
     from kestrel.config import check_production
+    from kestrel.web.app import create_app
 
     settings = load_settings()
     if settings.env == "production":

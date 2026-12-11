@@ -71,16 +71,23 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
     )
 
 
-def check_production(settings: Settings) -> list[str]:
+KEY_FOR = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}  # read by the adapters themselves
+
+
+def check_production(settings: Settings, env: Mapping[str, str] | None = None) -> list[str]:
     """Everything wrong with these settings for real customers, all at once (chapter 24).
 
     A list, not the first problem: fixing a deploy one restart at a time is slow.
     """
+    env = os.environ if env is None else env
     problems = []
     if settings.provider == "fake":
         problems.append("KESTREL_PROVIDER is fake: customers would get scripted answers")
     if settings.provider == "openai" and not settings.model:
         problems.append("KESTREL_MODEL is empty: the openai provider has no default model")
+    key = KEY_FOR.get(settings.provider)
+    if key and not env.get(key, "").strip():
+        problems.append(f"{key} is not set: every question would fail")
     if not settings.session_secret:
         problems.append("KESTREL_SESSION_SECRET is not set: sign-ins would end at every restart")
     elif len(settings.session_secret.encode()) < MIN_SECRET_BYTES:
