@@ -164,7 +164,9 @@ def _chat(args) -> int:
     settings = load_settings()
     store = SQLiteStore(settings.db_path)
     session_id = args.session or "s-" + secrets.token_hex(4)
-    history = store.load_session(session_id)  # SessionCorrupt is handled in main()
+    # The conversation is kept under who is asking (chapter 23, P4 fixed): a session id alone finds nothing.
+    owner = signed_in(Shop.load(), args.customer) or "anonymous"
+    history = store.load_session(owner, session_id)  # SessionCorrupt is handled in main()
     audit = Path(settings.db_path).with_name("audit.jsonl")  # every tool call, next to the database
     hooks = _hooks(args, audit)
     hooks.before_tool.append(confirm_actions(_ask_customer))  # a person says yes before any return starts
@@ -182,7 +184,7 @@ def _chat(args) -> int:
             continue
         result = agent.run(text, history)
         history = result.messages
-        store.save_session(session_id, history)  # save after every turn
+        store.save_session(owner, session_id, history)  # save after every turn
         print(f"kestrel> {_show(result, args.verbose)}")
     return 0
 
@@ -206,6 +208,21 @@ def _search(args) -> int:
     print(f"{settings.retriever}: {args.query}")
     for hit in make_retriever(settings).search(args.query, k=args.k):
         print(f"  {hit.score:8.4f}  {hit.id}")
+    return 0
+
+
+def _sessions(args) -> int:
+    """Conversations saved before chapter 23 have no owner, so nobody can open them. List them, or give
+    them all to one customer: a decision for whoever runs the shop, never made automatically."""
+    store = SQLiteStore(load_settings().db_path)
+    if args.assign_owner:
+        owner = signed_in(Shop.load(), args.assign_owner)  # ValueError for someone who isn't a customer
+        n = store.adopt_legacy_sessions(owner)
+        print(f"{n} conversation{'s' if n != 1 else ''} now belong{'s' if n == 1 else ''} to {owner}")
+        return 0
+    legacy = store.legacy_sessions()
+    print(f"{len(legacy)} conversation{'s' if len(legacy) != 1 else ''} saved before chapter 23, with no owner"
+          + (": " + ", ".join(legacy) if legacy else ""))
     return 0
 
 
@@ -238,6 +255,8 @@ def main(argv: list[str] | None = None) -> int:
     search = sub.add_parser("search", help="show what search_docs would return for a query")
     search.add_argument("query")
     search.add_argument("-k", type=int, default=5, help="how many results (default 5)")
+    sessions = sub.add_parser("sessions", help="list conversations saved before sign-in existed, or adopt them")
+    sessions.add_argument("--assign-owner", metavar="EMAIL", help="give every ownerless conversation to this customer")
     serve = sub.add_parser("serve", help="run the web service (chapter 23)")
     serve.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1)")
     serve.add_argument("--port", type=int, help="port (default: $PORT, else 8080)")
@@ -247,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval,
-                "attack": run_attack, "guard": run_guard, "serve": _serve}[args.command](args)
+                "attack": run_attack, "guard": run_guard, "serve": _serve, "sessions": _sessions}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

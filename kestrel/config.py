@@ -34,6 +34,8 @@ class Settings:
     guard_provider: str = "ollama"  # ollama, fake (tests)
     guard_model: str = "llama-guard3:1b"
     version: str = "dev"            # which build is answering: the git commit, set at deploy (chapter 23)
+    session_secret: str | None = None  # signs the sign-in cookie (chapter 23); from Secret Manager in production
+    dev: bool = False               # KESTREL_DEV=1: local http, so the cookie can't be Secure-only
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -56,6 +58,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         guard_provider=_choice(env, "KESTREL_GUARD_PROVIDER", GUARD_PROVIDERS),
         guard_model=env.get("KESTREL_GUARD_MODEL", "").strip() or "llama-guard3:1b",
         version=env.get("KESTREL_VERSION", "").strip() or "dev",
+        session_secret=env.get("KESTREL_SESSION_SECRET", "").strip() or None,
+        dev=env.get("KESTREL_DEV", "").strip() == "1",
     )
 
 

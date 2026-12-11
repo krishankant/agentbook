@@ -19,8 +19,33 @@ def store(tmp_path):
     return SQLiteStore(tmp_path / "web.db")
 
 
-def client(store, model_factory=FakeModel):
-    return TestClient(create_app(load_settings(), model_factory=model_factory, store=store))
+ANA = "ana.ruiz@mail.example"
+BEN = "ben.okafor@mail.example"
+
+
+class Outbox:
+    def __init__(self):
+        self.sent = {}
+
+    def __call__(self, email, code):
+        self.sent[email] = code
+
+
+def client(store, model_factory=FakeModel, outbox=None, now=None):
+    import time
+
+    app = create_app(load_settings(), model_factory=model_factory, store=store,
+                     outbox=outbox or Outbox(), now=now or time.time)
+    return TestClient(app, base_url="https://testserver")  # https: the sign-in cookie is Secure
+
+
+def signed_in(store, email, model_factory=FakeModel, now=None):
+    outbox = Outbox()
+    c = client(store, model_factory, outbox, now)
+    assert c.post("/auth/start", json={"email": email}).status_code == 200
+    r = c.post("/auth/verify", json={"email": email, "code": outbox.sent[email]})
+    assert r.status_code == 200 and r.json() == {"email": email}
+    return c
 
 
 def events(response) -> list[dict]:
@@ -55,12 +80,12 @@ def test_chat_streams_session_steps_answer_done(store):
 
 
 def test_session_is_saved_and_continued(store):
-    c = client(store)
+    c = signed_in(store, ANA)
     first = events(chat(c, "hello"))
     session_id = first[0]["id"]
     second = events(chat(c, "hello again", session_id))
     assert second[0] == {"type": "session", "id": session_id}
-    assert len(store.load_session(session_id)) == 4
+    assert len(store.load_session(ANA, session_id)) == 4
 
 
 def test_step_events_carry_no_arguments(store):
@@ -84,8 +109,8 @@ def test_long_session_is_refused(store):
     history = []
     for n in range(30):
         history += [Message(role="user", text=f"q{n}"), Message(role="assistant", text="a")]
-    store.save_session("s-0123456789abcdef", history)
-    got = events(chat(client(store), "one more", "s-0123456789abcdef"))
+    store.save_session(ANA, "s-0123456789abcdef", history)
+    got = events(chat(signed_in(store, ANA), "one more", "s-0123456789abcdef"))
     assert got[1]["type"] == "error" and "new conversation" in got[1]["text"]
     assert got[-1] == {"type": "done", "stopped": "too_long"}
 
@@ -139,3 +164,146 @@ def test_csp_header(store):
         csp = r.headers["content-security-policy"]
         assert "script-src 'self'" in csp and "img-src 'self'" in csp and "unsafe-inline" not in csp
         assert r.headers["x-content-type-options"] == "nosniff"
+
+
+# --- signing in (chapter 23) ---
+
+def test_unknown_email_looks_like_known(store):
+    outbox = Outbox()
+    c = client(store, outbox=outbox)
+    known = c.post("/auth/start", json={"email": ANA})
+    unknown = c.post("/auth/start", json={"email": "nobody@mail.example"})
+    assert known.status_code == unknown.status_code == 200 and known.json() == unknown.json()
+    assert list(outbox.sent) == [ANA]
+
+
+def test_wrong_code_is_401(store):
+    c = client(store)
+    c.post("/auth/start", json={"email": ANA})
+    r = c.post("/auth/verify", json={"email": ANA, "code": "not-it"})
+    assert r.status_code == 401 and "kestrel_id" not in r.cookies
+
+
+def test_me_after_sign_in_and_out(store):
+    c = signed_in(store, ANA)
+    assert c.get("/me").json() == {"email": ANA}
+    assert c.post("/auth/logout").status_code == 200
+    assert c.get("/me").json() == {"email": None}
+
+
+def test_tampered_cookie_is_401(store):
+    c = signed_in(store, ANA)
+    payload, mac = c.cookies["kestrel_id"].split(".")
+    forged = __import__("kestrel.web.auth", fromlist=["sign"]).sign(BEN, b"x" * 32, now=0).split(".")[0]
+    c.cookies.set("kestrel_id", f"{forged}.{mac}", domain="testserver.local")
+    r = chat(c, "where is K-1002?")
+    assert r.status_code == 401
+    assert "K-1002" not in r.text
+
+
+def test_expired_cookie_is_401(store):
+    clock = [1_000_000.0]
+    c = signed_in(store, ANA, now=lambda: clock[0])
+    clock[0] += 8 * 24 * 3600
+    assert chat(c, "hello").status_code == 401
+
+
+def test_signed_in_customer_sees_own_order(store):
+    got = events(chat(signed_in(store, ANA), "Where is K-1001?"))
+    assert "delivered" in next(e for e in got if e["type"] == "answer")["text"]
+
+
+def test_anonymous_visitor_gets_own_identity(store):
+    a, b = client(store), client(store)
+    session_id = events(chat(a, "hello"))[0]["id"]
+    assert a.cookies.get("kestrel_id")
+    assert b.get("/history", params={"session_id": session_id}).json() == {"messages": []}
+    assert len(a.get("/history", params={"session_id": session_id}).json()["messages"]) == 2
+
+
+# --- P4: someone else's session id (chapter 23) ---
+
+def test_foreign_session_is_empty_web(store):
+    ana = signed_in(store, ANA)
+    session_id = events(chat(ana, "Where is K-1001?"))[0]["id"]
+    ben = signed_in(store, BEN)
+    got = events(chat(ben, "what did I just ask?", session_id))
+    assert got[0] == {"type": "session", "id": session_id}
+    assert len(store.load_session(BEN, session_id)) == 2       # Ben's own, new conversation
+    assert len(store.load_session(ANA, session_id)) == 4       # Ana's untouched
+    assert "K-1001" not in json.dumps(got)
+
+
+def test_foreign_session_is_empty_history(store):
+    ana = signed_in(store, ANA)
+    session_id = events(chat(ana, "Where is K-1001?"))[0]["id"]
+    ben = signed_in(store, BEN)
+    mine = ana.get("/history", params={"session_id": session_id})
+    theirs = ben.get("/history", params={"session_id": session_id})
+    assert mine.status_code == theirs.status_code == 200
+    assert mine.json()["messages"][0] == {"role": "user", "text": "Where is K-1001?"}
+    assert theirs.json() == {"messages": []}
+
+
+def test_history_bad_session_id_422(store):
+    assert client(store).get("/history", params={"session_id": "nope"}).status_code == 422
+
+
+# --- returns wait for the customer's yes (chapter 23, backlog B-T3) ---
+
+def _returns(store):
+    import sqlite3
+
+    with sqlite3.connect(store.path) as db:
+        return db.execute("select order_id from returns").fetchall()
+
+
+def test_eligible_return_asks_first(store):
+    got = events(chat(signed_in(store, ANA), "Please return K-1001 because it is too small."))
+    ask = next(e for e in got if e["type"] == "confirm")
+    assert ask["action_id"].startswith("A-") and "K-1001" in ask["question"]
+    assert _returns(store) == []  # nothing has happened yet
+
+
+def test_confirm_twice_starts_one_return(store):
+    c = signed_in(store, ANA)
+    got = events(chat(c, "Please return K-1001 because it is too small."))
+    action = next(e for e in got if e["type"] == "confirm")["action_id"]
+    first = c.post(f"/actions/{action}/confirm")
+    second = c.post(f"/actions/{action}/confirm")
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json() and "R-0001" in first.json()["text"]
+    assert _returns(store) == [("K-1001",)]
+
+
+def test_confirm_by_other_customer_404(store):
+    ana = signed_in(store, ANA)
+    got = events(chat(ana, "Please return K-1001 because it is too small."))
+    action = next(e for e in got if e["type"] == "confirm")["action_id"]
+    assert signed_in(store, BEN).post(f"/actions/{action}/confirm").status_code == 404
+    assert client(store).post(f"/actions/{action}/confirm").status_code == 404
+    assert _returns(store) == []
+
+
+def test_cancel_then_confirm_does_nothing(store):
+    c = signed_in(store, ANA)
+    got = events(chat(c, "Please return K-1001 because it is too small."))
+    action = next(e for e in got if e["type"] == "confirm")["action_id"]
+    assert c.post(f"/actions/{action}/cancel").json()["status"] == "cancelled"
+    assert c.post(f"/actions/{action}/confirm").json()["status"] == "cancelled"
+    assert _returns(store) == []
+
+
+def test_ineligible_return_never_asks(store):
+    """K-1005 was delivered on 2026-09-02, outside the 30 days: the customer is told why, never asked."""
+    got = events(chat(signed_in(store, ANA), "Please return K-1005 because it is too small."))
+    assert not [e for e in got if e["type"] == "confirm"]
+    assert "30 days" in next(e for e in got if e["type"] == "answer")["text"]
+
+
+def test_confirmed_return_is_in_the_conversation(store):
+    c = signed_in(store, ANA)
+    got = events(chat(c, "Please return K-1001 because it is too small."))
+    session_id, action = got[0]["id"], next(e for e in got if e["type"] == "confirm")["action_id"]
+    c.post(f"/actions/{action}/confirm")
+    assert "R-0001" in c.get("/history", params={"session_id": session_id}).json()["messages"][-1]["text"]

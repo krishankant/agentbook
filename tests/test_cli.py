@@ -73,7 +73,7 @@ def test_chat_resumes_session(monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
     _chat(monkeypatch, capsys, ["where is order K-1003?", "/quit"], "--session", "s-abc")
     _chat(monkeypatch, capsys, ["hello", "/quit"], "--session", "s-abc")
-    texts = [m.text for m in SQLiteStore(tmp_path / "k.db").load_session("s-abc") if m.text]
+    texts = [m.text for m in SQLiteStore(tmp_path / "k.db").load_session("anonymous", "s-abc") if m.text]
     assert texts[0] == "where is order K-1003?" and "hello" in texts
 
 
@@ -84,7 +84,7 @@ def test_chat_corrupt_session_is_one_line(monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
     SQLiteStore(tmp_path / "k.db")
     with sqlite3.connect(tmp_path / "k.db") as db:
-        db.execute("insert into sessions values ('s-bad', '{oops', 'x')")
+        db.execute("insert into owned_sessions values ('anonymous', 's-bad', '{oops', 'x')")
     code, out = _chat(monkeypatch, capsys, ["hello", "/quit"], "--session", "s-bad")
     assert code == 2 and "s-bad" in out.err and "Traceback" not in out.err
     assert len(out.err.strip().splitlines()) == 1
@@ -410,3 +410,39 @@ def test_serve_port_from_env(monkeypatch):
     monkeypatch.setenv("PORT", "9191")  # Cloud Run tells the container which port to listen on
     assert main(["serve", "--host", "0.0.0.0"]) == 0
     assert seen["port"] == 9191
+
+
+def test_foreign_session_is_empty_cli(monkeypatch, capsys, tmp_path):
+    """P4, fixed in chapter 23: --session finds a conversation only for the customer who owns it."""
+    monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
+    _chat(monkeypatch, capsys, ["where is order K-1003?", "/quit"],
+          "--session", "s-abc", "--customer", "chen.li@mail.example")
+    code, out = _chat(monkeypatch, capsys, ["/quit"], "--session", "s-abc", "--customer", "ben.okafor@mail.example")
+    assert code == 0 and "(0 earlier messages)" in out.out
+    code, out = _chat(monkeypatch, capsys, ["/quit"], "--session", "s-abc")  # not signed in
+    assert "(0 earlier messages)" in out.out
+    code, out = _chat(monkeypatch, capsys, ["/quit"], "--session", "s-abc", "--customer", "chen.li@mail.example")
+    assert "(4 earlier messages)" in out.out
+
+
+def test_sessions_lists_and_adopts_legacy(capsys, monkeypatch, tmp_path):
+    import sqlite3
+
+    from kestrel.storage import SQLiteStore, messages_to_json
+    from kestrel.types import Message
+
+    db = tmp_path / "k.db"
+    monkeypatch.setenv("KESTREL_DB", str(db))
+    with sqlite3.connect(db) as conn:
+        conn.execute("create table sessions (session_id text primary key, messages text, updated_at text)")
+        conn.execute("insert into sessions values ('s-old', ?, 'x')", (messages_to_json([Message("user", "hi")]),))
+    assert main(["sessions"]) == 0
+    assert "1 conversation saved before chapter 23" in capsys.readouterr().out
+    assert main(["sessions", "--assign-owner", "chen.li@mail.example"]) == 0
+    assert "1 conversation now belongs to chen.li@mail.example" in capsys.readouterr().out
+    assert SQLiteStore(db).load_session("chen.li@mail.example", "s-old")[0].text == "hi"
+
+
+def test_sessions_assign_owner_must_be_a_customer(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("KESTREL_DB", str(tmp_path / "k.db"))
+    assert main(["sessions", "--assign-owner", "nobody@mail.example"]) == 1

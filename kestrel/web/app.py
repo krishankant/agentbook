@@ -4,6 +4,10 @@ One request is one turn of a conversation. The reply streams back as
 server-sent events: first the session id, then one event per tool step, then
 the answer, then "done". Each event is one line of JSON, so nothing the model
 writes (a newline, "data:", HTML) can start a new event or become markup.
+
+Who is asking comes from a signed cookie, never from the conversation: a
+customer who signed in with an emailed code, or an anonymous visitor with an
+identity of their own. Every conversation is stored under that identity.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -26,9 +30,13 @@ from kestrel.config import Settings, load_settings, make_model
 from kestrel.knowledge.citations import check_citations, retrieved_ids, strip_citations
 from kestrel.knowledge.keyword import Retriever
 from kestrel.models.base import ChatModel, ModelUnavailable
+from kestrel.hooks import Hooks
 from kestrel.resilience import RetryingModel
+from kestrel.security.approval import PendingActions
+from kestrel.shop import Shop
 from kestrel.storage import SessionCorrupt, SQLiteStore, Store
 from kestrel.types import ToolCall, ToolResult
+from kestrel.web.auth import COOKIE, COOKIE_SECONDS, Codes, log_outbox, read_cookie, sign
 
 HERE = Path(__file__).parent
 SESSION_ID = re.compile(r"^s-[0-9a-f]{8,32}$")
@@ -47,6 +55,8 @@ FAILED = "Sorry — something went wrong on our side. Please try again."
 UNFINISHED = "Sorry — I couldn't finish that. Please try again, or ask for a person."
 TOO_LONG = "This conversation is getting long. Please start a new conversation."
 CORRUPT = "This conversation can't be opened. Please start a new conversation."
+SENT = "If that email belongs to a Kestrel account, we've sent it a 6-digit code. It works for 10 minutes."
+ANON = "anon:"  # the identity prefix of a visitor who hasn't signed in
 
 log = logging.getLogger("kestrel.web")
 
@@ -56,12 +66,31 @@ class ChatIn(BaseModel):
     message: str
 
 
+class EmailIn(BaseModel):
+    email: str
+
+
+class CodeIn(BaseModel):
+    email: str
+    code: str
+
+
 def create_app(settings: Settings | None = None, model_factory: Callable[[], ChatModel] | None = None,
-               store: Store | None = None, clock: Callable[[], float] = time.monotonic) -> FastAPI:
+               store: Store | None = None, clock: Callable[[], float] = time.monotonic,
+               now: Callable[[], float] = time.time,
+               outbox: Callable[[str, str], None] = log_outbox) -> FastAPI:
     from kestrel.cli import build_agent, make_retriever  # the CLI's wiring, shared
 
     settings = settings or load_settings()
     store = store or SQLiteStore(settings.db_path)
+    shop = Shop.load()
+    if settings.session_secret:
+        secret = settings.session_secret.encode()
+    else:  # fine on a laptop; production refuses to start without one (chapter 24)
+        log.warning("KESTREL_SESSION_SECRET is not set: using a random one; sign-ins end when the server stops")
+        secret = secrets.token_bytes(32)
+    codes = Codes(store, secret, {c["email"] for c in shop.customers}, now=now, outbox=outbox)
+    pending = PendingActions(store, shop)
     # One RetryingModel per request: its deadline covers every retry in that request.
     model_factory = model_factory or (lambda: RetryingModel(make_model(settings), deadline=REQUEST_SECONDS))
     app = FastAPI(title="Kestrel", docs_url=None, redoc_url=None, openapi_url=None)
@@ -96,23 +125,96 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     def page_css() -> FileResponse:
         return FileResponse(HERE / "page.css", media_type="text/css")
 
+    def set_identity(response: Response, subject: str) -> None:
+        response.set_cookie(COOKIE, sign(subject, secret, now()), max_age=COOKIE_SECONDS, httponly=True,
+                            samesite="lax", secure=not settings.dev, path="/")
+
+    def identity(request: Request, response: Response | None = None) -> str:
+        """Who is asking: from the signed cookie. No cookie: a new anonymous identity (set on `response`).
+        A cookie that is forged, changed or expired is refused, never treated as anyone."""
+        raw = request.cookies.get(COOKIE)
+        if raw is None:
+            subject = ANON + secrets.token_hex(12)
+            if response is not None:
+                set_identity(response, subject)
+            return subject
+        subject = read_cookie(raw, secret, now())
+        if subject is None:
+            raise HTTPException(401, "Your sign-in has expired. Please sign in again.",
+                                headers={"Set-Cookie": f"{COOKIE}=; Max-Age=0; Path=/"})
+        return subject
+
+    def customer_of(subject: str) -> str | None:
+        return None if subject.startswith(ANON) else subject
+
+    def checked_session(session_id: str) -> str:
+        if not SESSION_ID.match(session_id):
+            raise HTTPException(422, "That is not a session id.")
+        return session_id
+
+    @app.post("/auth/start")
+    def auth_start(body: EmailIn) -> dict:
+        codes.issue(body.email)  # the same answer whether or not the email has an account
+        return {"message": SENT}
+
+    @app.post("/auth/verify")
+    def auth_verify(body: CodeIn, response: Response) -> dict:
+        email = codes.verify(body.email, body.code)
+        if email is None:
+            raise HTTPException(401, "That code is wrong or has expired. Ask for a new one.")
+        set_identity(response, email)
+        return {"email": email}
+
+    @app.post("/auth/logout")
+    def auth_logout(response: Response) -> dict:
+        response.delete_cookie(COOKIE, path="/")
+        return {"ok": True}
+
+    @app.get("/me")
+    def me(request: Request) -> dict:
+        raw = request.cookies.get(COOKIE)
+        subject = read_cookie(raw, secret, now()) if raw else None
+        return {"email": customer_of(subject) if subject else None}
+
+    @app.get("/history")
+    def history(session_id: str, request: Request) -> dict:
+        """The conversation's text, for the page to redraw. Someone else's id gives an empty list."""
+        owner = identity(request)
+        messages = store.load_session(owner, checked_session(session_id))
+        return {"messages": [{"role": m.role, "text": m.text} for m in messages if m.text]}
+
+    @app.post("/actions/{action_id}/confirm")
+    def confirm(action_id: str, request: Request) -> dict:
+        done = pending.confirm(action_id, identity(request))
+        if done is None:  # no such action, or not this customer's: the same answer
+            raise HTTPException(404, "No such action.")
+        return done
+
+    @app.post("/actions/{action_id}/cancel")
+    def cancel(action_id: str, request: Request) -> dict:
+        done = pending.cancel(action_id, identity(request))
+        if done is None:
+            raise HTTPException(404, "No such action.")
+        return done
+
     @app.get("/healthz")
     def healthz() -> dict:
         return {"ok": True, "version": settings.version, "prompt": PROMPT}
 
     @app.post("/chat")
-    def chat(body: ChatIn) -> StreamingResponse:
+    def chat(body: ChatIn, request: Request) -> StreamingResponse:
         if len(body.message) > MAX_MESSAGE:
             raise HTTPException(413, f"A message can be at most {MAX_MESSAGE} characters.")
         if not body.message.strip():
             raise HTTPException(422, "The message is empty.")
-        session_id = body.session_id or "s-" + secrets.token_hex(8)
-        if not SESSION_ID.match(session_id):
-            raise HTTPException(422, "That is not a session id.")
+        session_id = checked_session(body.session_id or "s-" + secrets.token_hex(8))
+        cookie = Response()  # collects a new visitor's cookie before the stream starts
+        owner = identity(request, cookie)
+        customer = customer_of(owner)
 
         def turn(emit: Callable[[dict], None]) -> None:
             try:
-                history = store.load_session(session_id)
+                history = store.load_session(owner, session_id)
             except SessionCorrupt:
                 log.exception("session %s cannot be read", session_id)
                 emit({"type": "error", "text": CORRUPT})
@@ -133,8 +235,10 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                 elif kind == "result" and isinstance(data, ToolResult):
                     emit({"type": "step", "kind": "result", "tool": names.get(data.tool_call_id, "")})
 
-            agent = build_agent(model_factory(), store, session_id, settings=settings,
-                                retriever=shared_retriever(), on_step=on_step)
+            hooks = Hooks()
+            hooks.before_tool.append(pending.hook(owner, customer, session_id, emit))
+            agent = build_agent(model_factory(), store, session_id, hooks=hooks, settings=settings,
+                                customer=customer, retriever=shared_retriever(), on_step=on_step)
             agent.max_seconds = REQUEST_SECONDS
             agent.clock = clock
             try:
@@ -144,7 +248,7 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                 emit({"type": "error", "text": UNAVAILABLE})
                 emit({"type": "done", "stopped": "unavailable"})
                 return
-            store.save_session(session_id, result.messages)  # saved even if the customer has left
+            store.save_session(owner, session_id, result.messages)  # saved even if the customer has left
             text = result.text
             check = check_citations(text, retrieved_ids(result.messages))
             if check.unknown:  # never show a citation to a passage nobody retrieved
@@ -153,8 +257,11 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                   "citations": [c for c in check.cited if c not in check.unknown]})
             emit({"type": "done", "stopped": result.stopped})
 
-        return StreamingResponse(_stream(session_id, turn), media_type="text/event-stream",
-                                 headers={"Cache-Control": "no-store"})
+        response = StreamingResponse(_stream(session_id, turn), media_type="text/event-stream",
+                                     headers={"Cache-Control": "no-store"})
+        for value in cookie.headers.getlist("set-cookie"):
+            response.headers.append("set-cookie", value)
+        return response
 
     return app
 

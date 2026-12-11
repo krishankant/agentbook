@@ -64,3 +64,93 @@ def _question(call: ToolCall) -> str:
         order = shown(str(call.arguments.get("order_id", "")).strip().upper())
         return f'Start a return for order {order}, reason: "{shown(call.arguments.get("reason", ""))}"? [y/N] '
     return f"Run {shown(call.name)} with {shown(call.arguments)}? [y/N] "
+
+
+class PendingActions:
+    """Approval over the web (chapter 23, backlog B-T3).
+
+    A web page can't stop the agent mid-run to ask "are you sure?", so the
+    action waits instead. When the model asks to start a return:
+
+    1. the returns policy is checked first: if the return isn't allowed, the
+       tool runs, fails with the reason, and the customer is never asked a
+       question whose yes would fail anyway;
+    2. if it is allowed, the call is saved as a pending action with its owner,
+       the tool call is denied with "awaiting the customer's confirmation",
+       and the page is shown a question written by code;
+    3. a separate request, from the same signed-in customer, confirms it: the
+       tool runs once. Confirming again returns the first result.
+    """
+
+    def __init__(self, store, shop, new_id: Callable[[], str] | None = None) -> None:
+        import secrets
+        import threading
+
+        self.store = store
+        self.shop = shop
+        self.new_id = new_id or (lambda: "A-" + secrets.token_hex(6))
+        self._lock = threading.Lock()  # one confirmation runs at a time in this process
+
+    def hook(self, owner: str, customer: str | None, session_id: str,
+             emit: Callable[[dict], None]) -> BeforeTool:
+        from kestrel.tools import return_eligibility
+
+        def hook(call: ToolCall) -> Decision | None:
+            if call.name not in ACTIONS:
+                return None
+            order_id = str(call.arguments.get("order_id", ""))
+            if return_eligibility(self.shop, self.shop.order(order_id), customer):
+                return None  # let the tool refuse, with its reason
+            action_id = self.new_id()
+            self.store.put_record("actions", action_id, {
+                "owner": owner, "customer": customer, "session_id": session_id, "status": "pending",
+                "call": {"id": call.id, "name": call.name, "arguments": call.arguments}, "text": ""})
+            emit({"type": "confirm", "action_id": action_id, "question": _question(call).removesuffix(" [y/N] ")})
+            return Decision(False, f"awaiting the customer's confirmation (action {action_id}); "
+                                   "tell them to press Confirm or Cancel")
+        return hook
+
+    def confirm(self, action_id: str, owner: str) -> dict | None:
+        """Run the action once. None if there's no such action for this owner."""
+        from kestrel.tools import store_tools
+
+        with self._lock:
+            record = self.store.get_record("actions", action_id)
+            if record is None or record["owner"] != owner:
+                return None
+            if record["status"] != "pending":
+                return {"status": record["status"], "text": record["text"]}
+            c = record["call"]
+            tools = store_tools(self.shop, self.store, record["session_id"], record["customer"])
+            result = tools.run(ToolCall(c["id"], c["name"], c["arguments"]))
+            text = _outcome(c["arguments"], result)
+            return self._finish(action_id, record, "done", text)
+
+    def cancel(self, action_id: str, owner: str) -> dict | None:
+        with self._lock:
+            record = self.store.get_record("actions", action_id)
+            if record is None or record["owner"] != owner:
+                return None
+            if record["status"] != "pending":
+                return {"status": record["status"], "text": record["text"]}
+            return self._finish(action_id, record, "cancelled", "Okay, I haven't started the return.")
+
+    def _finish(self, action_id: str, record: dict, status: str, text: str) -> dict:
+        from kestrel.types import Message
+
+        self.store.put_record("actions", action_id, {**record, "status": status, "text": text})
+        # The outcome goes into the conversation, so the agent knows it on the next turn.
+        history = self.store.load_session(record["owner"], record["session_id"])
+        self.store.save_session(record["owner"], record["session_id"],
+                                [*history, Message(role="assistant", text=text)])
+        return {"status": status, "text": text}
+
+
+def _outcome(arguments: dict, result) -> str:
+    import json
+
+    order = str(arguments.get("order_id", "")).strip().upper()
+    if result.is_error:
+        return f"I couldn't start the return for {order}: {result.content}"
+    return_id = json.loads(result.content).get("return_id", "")
+    return f"Return {return_id} started for order {order}. We'll email you a prepaid label."

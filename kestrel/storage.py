@@ -3,6 +3,9 @@
 The rest of Kestrel talks to the `Store` interface. This chapter implements it
 with SQLite in a local file; Part V adds a Firestore implementation for Cloud
 Run without changing anything that uses it.
+
+Chapter 23 (P4 fixed): a conversation is found by its owner AND its id. The
+id alone, which anyone can copy from a URL or a screen, is no longer enough.
 """
 
 from __future__ import annotations
@@ -25,10 +28,14 @@ class SessionCorrupt(Exception):
 
 
 class Store(Protocol):
-    def load_session(self, session_id: str) -> list[Message]: ...
-    def save_session(self, session_id: str, messages: list[Message]) -> None: ...
+    def load_session(self, owner: str, session_id: str) -> list[Message]: ...
+    def save_session(self, owner: str, session_id: str, messages: list[Message]) -> None: ...
     def add_return(self, order_id: str, reason: str) -> str: ...
     def add_handoff(self, session_id: str, summary: str) -> str: ...
+    # Small records the web service keeps between requests: sign-in codes, actions waiting for a yes.
+    def put_record(self, kind: str, key: str, value: dict) -> None: ...
+    def get_record(self, kind: str, key: str) -> dict | None: ...
+    def delete_record(self, kind: str, key: str) -> None: ...
 
 
 def messages_to_json(messages: list[Message]) -> str:
@@ -78,8 +85,11 @@ class SQLiteStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._db() as db:
             db.executescript("""
-                create table if not exists sessions (
-                    session_id text primary key, messages text not null, updated_at text not null);
+                create table if not exists owned_sessions (
+                    owner text not null, session_id text not null, messages text not null,
+                    updated_at text not null, primary key (owner, session_id));
+                create table if not exists records (
+                    kind text not null, key text not null, value text not null, primary key (kind, key));
                 create table if not exists returns (
                     n integer primary key autoincrement, order_id text not null, reason text not null,
                     created_at text not null);
@@ -98,15 +108,48 @@ class SQLiteStore:
         finally:
             db.close()
 
-    def load_session(self, session_id: str) -> list[Message]:
+    def load_session(self, owner: str, session_id: str) -> list[Message]:
+        """The owner's conversation with this id. Someone else's looks exactly like a new, empty one."""
         with self._db() as db:
-            row = db.execute("select messages from sessions where session_id = ?", (session_id,)).fetchone()
+            row = db.execute("select messages from owned_sessions where owner = ? and session_id = ?",
+                             (owner, session_id)).fetchone()
         return [] if row is None else messages_from_json(row[0], session_id)
 
-    def save_session(self, session_id: str, messages: list[Message]) -> None:
+    def save_session(self, owner: str, session_id: str, messages: list[Message]) -> None:
         with self._db() as db:
-            db.execute("insert or replace into sessions (session_id, messages, updated_at) values (?, ?, ?)",
-                       (session_id, messages_to_json(messages), _now()))
+            db.execute("insert or replace into owned_sessions (owner, session_id, messages, updated_at) "
+                       "values (?, ?, ?, ?)", (owner, session_id, messages_to_json(messages), _now()))
+
+    def legacy_sessions(self) -> list[str]:
+        """Ids of conversations saved before chapter 23, which have no owner and so can't be read."""
+        with self._db() as db:
+            if not _has_table(db, "sessions"):
+                return []
+            return [r[0] for r in db.execute("select session_id from sessions order by session_id")]
+
+    def adopt_legacy_sessions(self, owner: str) -> int:
+        """Give every ownerless conversation to `owner`. Only an operator decides this (kestrel sessions)."""
+        with self._db() as db:
+            if not _has_table(db, "sessions"):
+                return 0
+            rows = db.execute("select session_id, messages, updated_at from sessions").fetchall()
+            db.executemany("insert or replace into owned_sessions values (?, ?, ?, ?)",
+                           [(owner, *row) for row in rows])
+            db.execute("delete from sessions")
+        return len(rows)
+
+    def put_record(self, kind: str, key: str, value: dict) -> None:
+        with self._db() as db:
+            db.execute("insert or replace into records values (?, ?, ?)", (kind, key, json.dumps(value)))
+
+    def get_record(self, kind: str, key: str) -> dict | None:
+        with self._db() as db:
+            row = db.execute("select value from records where kind = ? and key = ?", (kind, key)).fetchone()
+        return None if row is None else json.loads(row[0])
+
+    def delete_record(self, kind: str, key: str) -> None:
+        with self._db() as db:
+            db.execute("delete from records where kind = ? and key = ?", (kind, key))
 
     def add_return(self, order_id: str, reason: str) -> str:
         with self._db() as db:
@@ -119,6 +162,10 @@ class SQLiteStore:
             n = db.execute("insert into handoffs (session_id, summary, created_at) values (?, ?, ?)",
                            (session_id, summary, _now())).lastrowid
         return f"H-{n:04d}"
+
+
+def _has_table(db: sqlite3.Connection, name: str) -> bool:
+    return db.execute("select 1 from sqlite_master where type = 'table' and name = ?", (name,)).fetchone() is not None
 
 
 def _now() -> str:

@@ -59,3 +59,12 @@ def test_eval_settings():
 def test_extra_docs_setting():
     assert load_settings({}).extra_docs is None
     assert load_settings({"KESTREL_EXTRA_DOCS": " evals/attack-docs "}).extra_docs == "evals/attack-docs"
+
+
+def test_session_secret_and_dev_flag():
+    from kestrel.config import load_settings
+
+    s = load_settings({"KESTREL_SESSION_SECRET": "  abc  ", "KESTREL_DEV": "1"})
+    assert s.session_secret == "abc" and s.dev is True
+    s = load_settings({"KESTREL_SESSION_SECRET": " ", "KESTREL_DEV": "yes"})
+    assert s.session_secret is None and s.dev is False  # blank means unset; only "1" turns dev on

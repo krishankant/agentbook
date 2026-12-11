@@ -8,10 +8,31 @@
 </head>
 <body>
   <header>
-    <h1>Kestrel Outfitters</h1>
-    <p class="sub">Support assistant</p>
+    <div>
+      <h1>Kestrel Outfitters</h1>
+      <p class="sub">Support assistant</p>
+    </div>
+    <div id="who" class="who-bar">
+      <span id="who-text">Not signed in</span>
+      <button type="button" id="sign-in" class="link">Sign in</button>
+      <button type="button" id="sign-out" class="link" hidden>Sign out</button>
+    </div>
   </header>
   <main>
+    <section id="signin" class="panel" hidden>
+      <p>Sign in to ask about your own orders and returns. We'll email you a 6-digit code.</p>
+      <form id="email-form">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <button type="submit">Send code</button>
+      </form>
+      <form id="code-form" hidden>
+        <label for="code">Code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="signin-note" class="status"></p>
+    </section>
     <ol id="log" aria-live="polite"></ol>
     <p id="status" class="status" hidden></p>
     <form id="ask">
