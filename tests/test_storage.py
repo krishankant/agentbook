@@ -113,3 +113,24 @@ def test_records_put_get_delete(tmp_path):
     store.delete_record("codes", "k1")
     assert store.get_record("codes", "k1") is None
     assert store.get_record("actions", "k1") == {"other": True}
+
+
+def test_sqlite_update_record(tmp_path):
+    from kestrel.storage import SQLiteStore
+
+    s = SQLiteStore(tmp_path / "k.db")
+    assert s.update_record("actions", "A-1", lambda v: {"n": 1}) == (None, {"n": 1})
+    assert s.update_record("actions", "A-1", lambda v: {"n": v["n"] + 1}) == ({"n": 1}, {"n": 2})
+    assert s.update_record("actions", "A-1", lambda v: None) == ({"n": 2}, None)
+    assert s.get_record("actions", "A-1") is None
+
+
+def test_open_store_picks_by_setting(tmp_path):
+    from kestrel.config import load_settings
+    from kestrel.storage import SQLiteStore, open_store
+    from kestrel.storage_firestore import FirestoreStore
+    from tests.fakes.firestore import FakeClient
+
+    assert isinstance(open_store(load_settings({"KESTREL_DB": str(tmp_path / "k.db")})), SQLiteStore)
+    fs = open_store(load_settings({"KESTREL_STORE": "firestore"}), firestore_client=FakeClient())
+    assert isinstance(fs, FirestoreStore)

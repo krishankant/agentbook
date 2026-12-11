@@ -77,20 +77,25 @@ class Codes:
         self.outbox(email, code)
 
     def verify(self, email: str, code: str) -> str | None:
-        """The customer's email if the code is right; None otherwise. A right code works once."""
+        """The customer's email if the code is right; None otherwise. A right code works once.
+
+        The check and the attempt count are one atomic update, so two guesses at the same moment,
+        even on two servers, both count (chapter 25).
+        """
         email = email.strip().lower()
-        key = self._key(email)
-        record = self.store.get_record("codes", key)
-        if record is None:
-            return None
-        if self.now() > record["expires"] or record["attempts"] >= MAX_ATTEMPTS:
-            self.store.delete_record("codes", key)
-            return None
-        if not hmac.compare_digest(record["hash"], self._code_hash(email, code.strip())):
-            self.store.put_record("codes", key, {**record, "attempts": record["attempts"] + 1})
-            return None
-        self.store.delete_record("codes", key)
-        return email
+        given, now, right = self._code_hash(email, code.strip()), self.now(), [False]
+
+        def change(record: dict | None) -> dict | None:
+            right[0] = False  # the store may run this more than once; only the last run counts
+            if record is None or now > record["expires"] or record["attempts"] >= MAX_ATTEMPTS:
+                return None  # gone, expired or used up: delete
+            if not hmac.compare_digest(record["hash"], given):
+                return {**record, "attempts": record["attempts"] + 1}
+            right[0] = True
+            return None  # a right code is deleted: it works once
+
+        self.store.update_record("codes", self._key(email), change)
+        return email if right[0] else None
 
     def _key(self, email: str) -> str:
         return hashlib.sha256(email.encode()).hexdigest()

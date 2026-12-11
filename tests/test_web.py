@@ -307,3 +307,18 @@ def test_confirmed_return_is_in_the_conversation(store):
     session_id, action = got[0]["id"], next(e for e in got if e["type"] == "confirm")["action_id"]
     c.post(f"/actions/{action}/confirm")
     assert "R-0001" in c.get("/history", params={"session_id": session_id}).json()["messages"][-1]["text"]
+
+
+def test_service_uses_the_store_the_settings_name(monkeypatch):
+    import kestrel.web.app as web_app
+    from tests.fakes.firestore import FakeClient, fake_transactional
+    from kestrel.storage_firestore import FirestoreStore
+
+    fs = FirestoreStore(FakeClient(), transactional=fake_transactional)
+    seen = []
+    monkeypatch.setattr(web_app, "open_store", lambda s: seen.append(s.store) or fs)
+    settings = load_settings({"KESTREL_STORE": "firestore", "KESTREL_DEV": "1"})
+    c = TestClient(create_app(settings, model_factory=FakeModel), base_url="https://testserver")
+    got = events(chat(c, "Do you sell a winter sleeping bag?"))
+    sid = next(e for e in got if e["type"] == "session")["id"]
+    assert seen == ["firestore"] and any(k[0] == "sessions" and k[1].endswith(sid) for k in fs.client.docs)

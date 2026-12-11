@@ -84,12 +84,10 @@ class PendingActions:
 
     def __init__(self, store, shop, new_id: Callable[[], str] | None = None) -> None:
         import secrets
-        import threading
 
         self.store = store
         self.shop = shop
         self.new_id = new_id or (lambda: "A-" + secrets.token_hex(6))
-        self._lock = threading.Lock()  # one confirmation runs at a time in this process
 
     def hook(self, owner: str, customer: str | None, session_id: str,
              emit: Callable[[dict], None]) -> BeforeTool:
@@ -114,26 +112,36 @@ class PendingActions:
         """Run the action once. None if there's no such action for this owner."""
         from kestrel.tools import store_tools
 
-        with self._lock:
-            record = self.store.get_record("actions", action_id)
-            if record is None or record["owner"] != owner:
-                return None
-            if record["status"] != "pending":
-                return {"status": record["status"], "text": record["text"]}
-            c = record["call"]
-            tools = store_tools(self.shop, self.store, record["session_id"], record["customer"])
-            result = tools.run(ToolCall(c["id"], c["name"], c["arguments"]))
-            text = _outcome(c["arguments"], result)
-            return self._finish(action_id, record, "done", text)
+        record, claimed = self._claim(action_id, owner, "running", "")
+        if not claimed:
+            return record
+        c = record["call"]
+        tools = store_tools(self.shop, self.store, record["session_id"], record["customer"])
+        result = tools.run(ToolCall(c["id"], c["name"], c["arguments"]))
+        return self._finish(action_id, record, "done", _outcome(c["arguments"], result))
 
     def cancel(self, action_id: str, owner: str) -> dict | None:
-        with self._lock:
-            record = self.store.get_record("actions", action_id)
-            if record is None or record["owner"] != owner:
-                return None
-            if record["status"] != "pending":
-                return {"status": record["status"], "text": record["text"]}
-            return self._finish(action_id, record, "cancelled", "Okay, I haven't started the return.")
+        text = "Okay, I haven't started the return."
+        record, claimed = self._claim(action_id, owner, "cancelled", text)
+        return self._finish(action_id, record, "cancelled", text) if claimed else record
+
+    def _claim(self, action_id: str, owner: str, status: str, text: str) -> tuple[dict | None, bool]:
+        """Move a pending action to `status` in one atomic step, so only one request, on any server, wins.
+
+        Returns (the record before, True) to the winner. Everyone else gets (what to show, False):
+        None for someone else's or a missing action, else its current status and text.
+        """
+        def change(record: dict | None) -> dict | None:
+            if record is None or record["owner"] != owner or record["status"] != "pending":
+                return record  # unchanged
+            return {**record, "status": status, "text": text}
+
+        before, _ = self.store.update_record("actions", action_id, change)
+        if before is None or before["owner"] != owner:
+            return None, False
+        if before["status"] != "pending":
+            return {"status": before["status"], "text": before["text"] or "Still working on it."}, False
+        return before, True
 
     def _finish(self, action_id: str, record: dict, status: str, text: str) -> dict:
         from kestrel.types import Message

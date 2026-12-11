@@ -34,7 +34,7 @@ from kestrel.hooks import Hooks
 from kestrel.resilience import RetryingModel
 from kestrel.security.approval import PendingActions
 from kestrel.shop import Shop
-from kestrel.storage import SessionCorrupt, SQLiteStore, Store
+from kestrel.storage import SessionCorrupt, Store, open_store
 from kestrel.types import ToolCall, ToolResult
 from kestrel.web.auth import COOKIE, COOKIE_SECONDS, Codes, log_outbox, read_cookie, sign
 
@@ -82,7 +82,7 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     from kestrel.cli import build_agent, make_retriever  # the CLI's wiring, shared
 
     settings = settings or load_settings()
-    store = store or SQLiteStore(settings.db_path)
+    store = store or open_store(settings)
     shop = Shop.load()
     if settings.session_secret:
         secret = settings.session_secret.encode()

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,6 +36,9 @@ class Store(Protocol):
     def put_record(self, kind: str, key: str, value: dict) -> None: ...
     def get_record(self, kind: str, key: str) -> dict | None: ...
     def delete_record(self, kind: str, key: str) -> None: ...
+    # read, change and write one record atomically, even across servers (chapter 25): (before, after)
+    def update_record(self, kind: str, key: str,
+                      change: Callable[[dict | None], dict | None]) -> tuple[dict | None, dict | None]: ...
 
 
 def messages_to_json(messages: list[Message]) -> str:
@@ -151,6 +154,28 @@ class SQLiteStore:
         with self._db() as db:
             db.execute("delete from records where kind = ? and key = ?", (kind, key))
 
+    def update_record(self, kind: str, key: str,
+                      change: Callable[[dict | None], dict | None]) -> tuple[dict | None, dict | None]:
+        """Read, change and write one record with the database locked, so no other process can interleave."""
+        db = sqlite3.connect(self.path, isolation_level=None)
+        try:
+            db.execute("begin immediate")  # takes the write lock before reading
+            row = db.execute("select value from records where kind = ? and key = ?", (kind, key)).fetchone()
+            before = None if row is None else json.loads(row[0])
+            after = change(before)
+            if after is None:
+                db.execute("delete from records where kind = ? and key = ?", (kind, key))
+            else:
+                db.execute("insert or replace into records values (?, ?, ?)", (kind, key, json.dumps(after)))
+            db.execute("commit")
+            return before, after
+        except BaseException:
+            if db.in_transaction:
+                db.execute("rollback")
+            raise
+        finally:
+            db.close()
+
     def add_return(self, order_id: str, reason: str) -> str:
         with self._db() as db:
             n = db.execute("insert into returns (order_id, reason, created_at) values (?, ?, ?)",
@@ -162,6 +187,19 @@ class SQLiteStore:
             n = db.execute("insert into handoffs (session_id, summary, created_at) values (?, ?, ?)",
                            (session_id, summary, _now())).lastrowid
         return f"H-{n:04d}"
+
+
+def open_store(settings, firestore_client=None) -> Store:
+    """The store the settings name: a local SQLite file, or Firestore on Cloud Run (chapter 25)."""
+    if settings.store == "firestore":
+        from kestrel.storage_firestore import FirestoreStore
+
+        if firestore_client is None:
+            from google.cloud import firestore
+
+            firestore_client = firestore.Client()  # project and credentials come from Cloud Run
+        return FirestoreStore(firestore_client)
+    return SQLiteStore(settings.db_path)
 
 
 def _has_table(db: sqlite3.Connection, name: str) -> bool:

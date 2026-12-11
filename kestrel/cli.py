@@ -24,7 +24,7 @@ from kestrel.security.guards import InputGuard, OutputGuard
 from kestrel.security.identity import signed_in
 from kestrel.security.commands import add_attack_parser, run_attack, run_guard
 from kestrel.shop import Shop
-from kestrel.storage import SessionCorrupt, SQLiteStore, Store
+from kestrel.storage import SessionCorrupt, SQLiteStore, Store, open_store
 from kestrel.knowledge.chunking import chunk_all
 from kestrel.knowledge.citations import CitationCheck, check_citations, retrieved_ids, strip_citations
 from kestrel.knowledge.docs import load_docs
@@ -162,7 +162,7 @@ def _ask(args) -> int:
 
 def _chat(args) -> int:
     settings = load_settings()
-    store = SQLiteStore(settings.db_path)
+    store = open_store(settings)
     session_id = args.session or "s-" + secrets.token_hex(4)
     # The conversation is kept under who is asking (chapter 23, P4 fixed): a session id alone finds nothing.
     owner = signed_in(Shop.load(), args.customer) or "anonymous"
