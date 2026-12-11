@@ -37,17 +37,16 @@
 **Build one image that is the same everywhere and contains no secrets, give it its settings from outside when it starts, and let it refuse to start when those settings aren't safe for customers.**
 
 ```mermaid
-flowchart LR
-    R["repository<br/>code, lock file"] -- "build, minus .dockerignore" --> I["image<br/>code, libraries,<br/>index, models"]
-    C["settings<br/>KESTREL_PROVIDER, ..."] -- "at start" --> X["container"]
-    S["secrets<br/>from a secret manager"] -- "at start" --> X
-    I -- "run" --> X
+flowchart TB
+    R["repository"] -- "build, minus .dockerignore" --> I["image: code, libraries,<br/>index, models"]
+    I -- "run" --> X["container"]
+    C["settings and secrets"] -- "at start" --> X
     X --> K{"settings safe?"}
     K -- "no" --> E["exit 2,<br/>every problem listed"]
     K -- "yes" --> OK["serve customers"]
 ```
 
-*Figure: what goes in the image and what arrives at start. In words: the image is built from the repository, minus what `.dockerignore` leaves out, and holds the code, its libraries, the search index and the models. Settings and secrets are not in it: they are handed to the container when it starts. The first thing the service does is check them. If they aren't safe it exits and lists every problem. If they are, it serves.*
+*Figure: what goes in the image and what arrives at start. In words: the image is built from the repository, minus what `.dockerignore` leaves out, and holds the code, its libraries, the search index and the models. Settings and secrets are not in it: they are handed to the container when it starts, the secrets from a secret manager. The first thing the service does is check them. If they aren't safe it exits and lists every problem. If they are, it serves.*
 
 ## 2. Config lives in the environment
 
@@ -114,16 +113,14 @@ The second one is easy to underestimate. Chapter 23's sign-in is only as strong 
 
 ```mermaid
 flowchart TB
-    subgraph never["never"]
-        N1["the code"]
-        N2["the image"]
-        N3["a file in the repository"]
-        N4["a plain env var in a deploy command"]
-    end
     subgraph ok["only here"]
         Y1["a secret manager"] -- "at start" --> Y2["the container's environment"]
-        Y3["your .env file, on your laptop,<br/>listed in .gitignore and .dockerignore"]
+        Y3["your laptop's .env file,<br/>ignored by git and Docker"]
     end
+    subgraph never["never"]
+        N1["the code, the image,<br/>a file in the repository,<br/>a plain value in a deploy command"]
+    end
+    ok ~~~ never
 ```
 
 *Figure: the only places a secret may be. In words: a secret is never written in the code, built into the image, committed in a file, or typed as a plain value in a deploy command, where it would end up in the service's visible settings. In production it lives in a secret manager, which hands it to the container when it starts. On your own laptop it may live in a `.env` file that git and Docker both ignore.*

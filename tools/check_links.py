@@ -18,7 +18,7 @@ _URL = re.compile(r"https?://[^\s<>\"'`\]]+")
 _TRAILING = ").,;:!?"
 _UA = "agentbook-linkcheck"
 # addresses that only exist on the reader's machine, or are reserved for examples
-_SKIP_HOST = re.compile(r"^https?://(localhost|127\.0\.0\.1|[^/:]+\.example)([:/]|$)")
+_SKIP_HOST = re.compile(r"^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|[^/:]+\.example)([:/]|$)")
 _TIMEOUT = 15
 
 

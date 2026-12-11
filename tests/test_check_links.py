@@ -34,3 +34,9 @@ def test_ignores_local_and_example_hosts():
 def test_code_templates_are_not_links():
     text = 'found += [f"{d} in https://{spec[\'host\']} link"] and see https://example.org/x'
     assert check_links.extract_links(text) == ["https://example.org/x"]
+
+
+def test_listen_address_is_not_a_link():
+    from tools.check_links import extract_links
+
+    assert extract_links("INFO: Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)") == []
