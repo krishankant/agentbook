@@ -322,3 +322,9 @@ def test_service_uses_the_store_the_settings_name(monkeypatch):
     got = events(chat(c, "Do you sell a winter sleeping bag?"))
     sid = next(e for e in got if e["type"] == "session")["id"]
     assert seen == ["firestore"] and any(k[0] == "sessions" and k[1].endswith(sid) for k in fs.client.docs)
+
+
+def test_health_path_cloud_run_can_reach(store):
+    # Cloud Run's front end answers paths ending in "z" itself (a 404 from Google): /healthz never arrives.
+    r = client(store).get("/health")
+    assert r.status_code == 200 and r.json()["ok"] is True

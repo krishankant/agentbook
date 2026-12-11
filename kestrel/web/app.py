@@ -197,6 +197,7 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
             raise HTTPException(404, "No such action.")
         return done
 
+    @app.get("/health")  # Cloud Run answers paths ending in "z" itself, so /healthz never arrives there
     @app.get("/healthz")
     def healthz() -> dict:
         return {"ok": True, "version": settings.version, "prompt": PROMPT}

@@ -74,5 +74,5 @@ run gcloud run deploy "$SERVICE" --source=. --region="$REGION" --project="$PROJE
 
 [ "${DRY_RUN:-0}" != 1 ] || { echo "DRY RUN: nothing was changed."; exit 0; }
 URL="$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format='value(status.url)')"
-echo "Kestrel is at $URL  (try: curl $URL/healthz)"
+echo "Kestrel is at $URL  (try: curl $URL/health)"
 echo "When you're done: KESTREL_GCP_PROJECT=$PROJECT bash deploy/down.sh --yes"
