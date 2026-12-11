@@ -129,3 +129,17 @@ def test_budget_has_three_alerts_and_amount(stub):
         "--threshold-rule=percent=0.5", "--threshold-rule=percent=0.9", "--threshold-rule=percent=1.0"]
     assert "--filter-projects=projects/kestrel-demo" in create.split()
     assert "does not stop" in p.stdout
+
+
+def test_up_dry_run_on_a_fresh_project_changes_nothing(stub):
+    # nothing exists yet: no secrets, so no versions to look up either
+    p, calls = run(stub, "up.sh", stdin="sk-SECRET-123\n", DRY_RUN="1", STUB_MISSING="describe")
+    assert p.returncode == 0, p.stderr
+    assert _changes(calls) == [] and not any("enable" in c.split() for c in calls)
+    assert "+ gcloud run deploy kestrel" in p.stdout and "sk-SECRET-123" not in p.stdout
+    assert p.stdout.count("add-iam-policy-binding") == 5  # every grant is shown, not hidden with its output
+
+
+def test_down_dry_run_shows_role_removals(stub):
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes")
+    assert p.stdout.count("remove-iam-policy-binding") == 3

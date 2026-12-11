@@ -33,7 +33,7 @@ done
 if exists gcloud iam service-accounts describe "$RUN_SA" --project="$PROJECT"; then
   for role in roles/datastore.user roles/cloudtrace.agent roles/logging.logWriter; do
     run gcloud projects remove-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_SA" --role="$role" \
-      --condition=None --quiet > /dev/null || true
+      --condition=None --quiet --format=none || true
   done
   run gcloud iam service-accounts delete "$RUN_SA" --project="$PROJECT" --quiet
 else gone "service account $RUN_SA"; fi

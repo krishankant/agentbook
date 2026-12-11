@@ -23,7 +23,8 @@ create_secret() {  # name, then the value on standard input
   fi
 }
 if ! exists gcloud secrets describe kestrel-openai-key --project="$PROJECT"; then
-  if [ -t 0 ]; then printf 'Model API key (not shown): ' >&2; IFS= read -rs key; echo >&2; else IFS= read -r key; fi
+  if [ "${DRY_RUN:-0}" = 1 ]; then key="(not needed for a dry run)"
+  elif [ -t 0 ]; then printf 'Model API key (not shown): ' >&2; IFS= read -rs key; echo >&2; else IFS= read -r key; fi
   [ -n "$key" ] || die "no API key given"
   printf '%s' "$key" | create_secret kestrel-openai-key
   unset key
@@ -34,7 +35,9 @@ if ! exists gcloud secrets describe kestrel-session-secret --project="$PROJECT";
 fi
 # Pin each secret to its current version number (Cloud Run's advice): a new version reaches the
 # service only through a deploy, so you can see when it changed.
-version() { local v; v="$(gcloud secrets versions describe latest --secret="$1" --project="$PROJECT" --format='value(name)')"; echo "${v##*/}"; }
+version() {
+  if [ "${DRY_RUN:-0}" = 1 ]; then echo N; return; fi  # a dry run on a fresh project has no versions yet
+  local v; v="$(gcloud secrets versions describe latest --secret="$1" --project="$PROJECT" --format='value(name)')"; echo "${v##*/}"; }
 KEY_VERSION="$(version kestrel-openai-key)"
 SESSION_VERSION="$(version kestrel-session-secret)"
 
@@ -49,11 +52,11 @@ if ! exists gcloud iam service-accounts describe "$RUN_SA" --project="$PROJECT";
 fi
 for role in roles/datastore.user roles/cloudtrace.agent roles/logging.logWriter; do
   run gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_SA" --role="$role" \
-    --condition=None --quiet > /dev/null
+    --condition=None --quiet --format=none
 done
 for secret in $SECRETS; do  # each secret, not every secret in the project
   run gcloud secrets add-iam-policy-binding "$secret" --member="serviceAccount:$RUN_SA" \
-    --role=roles/secretmanager.secretAccessor --project="$PROJECT" --quiet > /dev/null
+    --role=roles/secretmanager.secretAccessor --project="$PROJECT" --quiet --format=none
 done
 
 echo "== 5. Build and deploy (Cloud Build makes the image from the Dockerfile)"
@@ -68,6 +71,7 @@ run gcloud run deploy "$SERVICE" --source=. --region="$REGION" --project="$PROJE
   --set-env-vars="$ENV_VARS" \
   --labels=app=kestrel --allow-unauthenticated --quiet
 
+[ "${DRY_RUN:-0}" != 1 ] || { echo "DRY RUN: nothing was changed."; exit 0; }
 URL="$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format='value(status.url)')"
 echo "Kestrel is at $URL  (try: curl $URL/healthz)"
 echo "When you're done: KESTREL_GCP_PROJECT=$PROJECT bash deploy/down.sh --yes"
