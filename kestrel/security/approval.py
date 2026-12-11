@@ -30,21 +30,27 @@ def confirm_actions(ask: Callable[[str], bool], tools: frozenset[str] = ACTIONS)
     return hook
 
 
-def shown(value: object, limit: int = MAX_SHOWN) -> str:
+def shown(value: object, limit: int | None = MAX_SHOWN, keep_newlines: bool = False) -> str:
     """A model-written value made safe to print inside a question.
 
     Control and formatting characters (escape sequences, carriage returns,
     newlines, right-to-left overrides, zero-width characters) are written as
     escapes like \\x1b or \\u202e, and double quotes as \\", so the value can't
     rewrite the terminal line or close the quotes it is shown in.
+
+    keep_newlines=True is for a whole reply printed on its own lines, not
+    inside quotes: newlines stay, quotes and backslashes are left alone, and
+    everything else above is still escaped.
     """
     text = str(value)
-    extra = len(text) - limit
+    extra = len(text) - limit if limit is not None else 0
     if extra > 0:
         text = text[:limit]
     out = []
     for ch in text:
-        if ch in '"\\':
+        if keep_newlines and ch == "\n":
+            out.append(ch)
+        elif ch in '"\\' and not keep_newlines:
             out.append("\\" + ch)
         elif unicodedata.category(ch).startswith("C"):  # Cc control, Cf format, Co, Cs, Cn
             out.append(ch.encode("unicode_escape").decode("ascii"))

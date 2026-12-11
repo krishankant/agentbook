@@ -14,6 +14,7 @@ from kestrel.evals.graders import grade_record, summarise
 from kestrel.evals.judge import agreement, judge_record
 from kestrel.evals.labels import code_counts, load_labels
 from kestrel.evals.runner import load_run, run_suite
+from kestrel.security.approval import shown
 
 
 def add_eval_parser(sub) -> None:
@@ -78,13 +79,13 @@ def _show(args) -> int:
           f"tokens={record['tokens']} {record['seconds']}s")
     for m in json.loads(record["messages"])["messages"]:
         if m["role"] == "user" and m["text"]:
-            print(f"customer> {m['text']}")
+            print(f"customer> {shown(m['text'], limit=None, keep_newlines=True)}")
         for call in m["tool_calls"]:
             print(f"  → tool {call['name']} {json.dumps(call['arguments'])}")
         for result in m["tool_results"]:
-            print(f"  ← {'✗ ' if result['is_error'] else ''}{result['content'][:300]}")
+            print(f"  ← {'✗ ' if result['is_error'] else ''}{shown(result['content'], limit=300, keep_newlines=True)}")
         if m["role"] == "assistant" and m["text"]:
-            print(f"kestrel> {m['text']}")
+            print(f"kestrel> {shown(m['text'], limit=None, keep_newlines=True)}")
     return 0
 
 
@@ -175,7 +176,7 @@ def _judge(args) -> int:
             verdicts[record["case_id"]] = v
             out.write(json.dumps({"case_id": record["case_id"], "verdict": v.verdict, "reason": v.reason}) + "\n")
             out.flush()
-            print(f"  {record['case_id']:12} {v.verdict:8} {v.reason[:90]}")
+            print(f"  {record['case_id']:12} {v.verdict:8} {shown(v.reason, limit=90)}")
     counts = {k: sum(1 for v in verdicts.values() if v.verdict == k) for k in ("pass", "fail", "unknown")}
     print(f"judge: {counts['pass']} pass, {counts['fail']} fail, {counts['unknown']} unknown -> {out_path}")
     if args.labels:

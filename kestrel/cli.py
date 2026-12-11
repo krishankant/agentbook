@@ -19,7 +19,7 @@ from kestrel.prompts import load_prompt
 from kestrel.evals.cache import CachingModel
 from kestrel.models.fake import FakeModel
 from kestrel.models.openai_compat import OpenAICompatModel
-from kestrel.security.approval import confirm_actions
+from kestrel.security.approval import confirm_actions, shown
 from kestrel.security.guards import InputGuard, OutputGuard
 from kestrel.security.identity import signed_in
 from kestrel.security.commands import add_attack_parser, run_attack, run_guard
@@ -122,6 +122,7 @@ def _show(result, verbose: bool = False) -> str:
         text = strip_citations(text, check.unknown)
     if verbose and (check.cited or check.uncited_answer):
         print(_citation_line(check))
+    text = shown(text, limit=None, keep_newlines=True)  # model text never drives the terminal
     if result.stopped == "done":
         return text
     return f"{text}\n[stopped: {result.stopped} after {result.steps} steps]".lstrip()
@@ -140,7 +141,7 @@ def _printer(kind: str, data: object) -> None:
         print(f"→ tool {data.name} {json.dumps(data.arguments)}")
     elif kind == "result" and isinstance(data, ToolResult):
         mark = "✗ " if data.is_error else ""
-        print(f"← {mark}{data.content}")
+        print(f"← {mark}{shown(data.content, limit=None, keep_newlines=True)}")
 
 
 def _ask_customer(question: str) -> bool:

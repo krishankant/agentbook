@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from kestrel.models.base import ModelError, ModelUnavailable
+from kestrel.models.base import ModelError, ModelUnavailable, TransientModelError
 from kestrel.types import Message, ModelResponse, StopReason, ToolCall, ToolSpec, Usage
 
 _STOP: dict[str, StopReason] = {
@@ -71,10 +71,15 @@ class AnthropicModel:
             kwargs["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.parameters} for t in tools]
         try:
             resp = self._client.messages.create(**kwargs)
+        except self._sdk.APITimeoutError as exc:
+            # A subclass of the connection error, but the server was reached and was slow.
+            raise TransientModelError("The model timed out.") from exc
         except self._sdk.APIConnectionError as exc:
             raise ModelUnavailable("Cannot reach the Anthropic API. Check your network connection.") from exc
         except self._sdk.AuthenticationError as exc:
             raise ModelUnavailable("ANTHROPIC_API_KEY was rejected. Check the key.") from exc
+        except (self._sdk.RateLimitError, self._sdk.InternalServerError) as exc:
+            raise TransientModelError(f"Anthropic API busy or failing ({exc.status_code}); worth retrying.") from exc
         except self._sdk.APIError as exc:
             raise ModelError(f"Anthropic API error: {exc}") from exc
         return from_anthropic_response(resp.model_dump(mode="json", exclude_none=True))

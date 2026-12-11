@@ -6,7 +6,7 @@ import json
 import os
 from typing import Any
 
-from kestrel.models.base import ModelError, ModelUnavailable
+from kestrel.models.base import ModelError, ModelUnavailable, TransientModelError
 from kestrel.types import Message, ModelResponse, StopReason, ToolCall, ToolSpec, Usage
 
 _STOP: dict[str, StopReason] = {
@@ -89,7 +89,7 @@ class OpenAICompatModel:
         except self._sdk.APITimeoutError as exc:
             # A timeout is a subclass of a connection error in the SDK, but it
             # means the server was reached and was slow: a different fix.
-            raise ModelError(f"The model timed out after {self._timeout:.0f}s.") from exc
+            raise TransientModelError(f"The model timed out after {self._timeout:.0f}s.") from exc
         except self._sdk.APIConnectionError as exc:
             if self._local:
                 raise ModelUnavailable("Cannot reach Ollama. Start it with `ollama serve` and try again.") from exc
@@ -98,6 +98,8 @@ class OpenAICompatModel:
             raise ModelUnavailable(f"Model {self.name!r} not found. For Ollama: `ollama pull {self.name}`.") from exc
         except self._sdk.AuthenticationError as exc:
             raise ModelUnavailable("OPENAI_API_KEY was rejected. Check the key.") from exc
+        except (self._sdk.RateLimitError, self._sdk.InternalServerError) as exc:
+            raise TransientModelError(f"Model API busy or failing ({exc.status_code}); worth retrying.") from exc
         except self._sdk.APIError as exc:
             raise ModelError(f"Model API error: {exc}") from exc
         return from_openai_response(resp.model_dump(mode="json", exclude_none=True))

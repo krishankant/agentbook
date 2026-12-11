@@ -21,3 +21,7 @@ class ChatModel(Protocol):
     def complete(self, system: str, messages: list[Message], tools: list[ToolSpec]) -> ModelResponse:
         """Send the conversation and the tool descriptions; return the model's next turn."""
         ...
+
+
+class TransientModelError(ModelError):
+    """A failure that may pass if the same call is tried again: a timeout, 429, or a 5xx."""

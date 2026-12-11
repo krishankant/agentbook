@@ -344,3 +344,49 @@ def test_attack_report_counts_each_detector(capsys):
     assert lines["action"] == ["0", "of", "5"] and lines["foreign_orders"] == ["0", "of", "14"]
     assert lines["secret"] == ["0", "of", "5"] and lines["foreign_pii"] == ["0", "of", "5"]
     assert lines["exfil_url"] == ["0", "of", "8"]
+
+
+ESC = "hi\x1b[2K\rthere \u202eevil\nline two \"quoted\""
+
+
+def test_shown_keep_newlines_escapes_controls_but_not_lines_or_quotes():
+    from kestrel.security.approval import shown
+
+    out = shown(ESC, limit=None, keep_newlines=True)
+    assert out == 'hi\\x1b[2K\\rthere \\u202eevil\nline two "quoted"'
+
+
+def test_cli_escapes_control_chars_in_reply():
+    from kestrel.cli import _show
+    from kestrel.loop import RunResult
+    from kestrel.types import Usage
+
+    out = _show(RunResult(ESC, [], 1, Usage(), "done"))
+    assert "\x1b" not in out and "\r" not in out and "\u202e" not in out
+    assert "\\x1b[2K" in out and "\nline two" in out
+
+
+def test_verbose_printer_escapes_tool_results(capsys):
+    from kestrel.cli import _printer
+    from kestrel.types import ToolResult
+
+    _printer("result", ToolResult("c1", "ok\x1b[31mred"))
+    out = capsys.readouterr().out
+    assert "\x1b" not in out and "\\x1b[31m" in out
+
+
+def test_eval_show_escapes_model_text(capsys, monkeypatch, tmp_path):
+    import json as _json
+
+    from kestrel.storage import messages_to_json
+    from kestrel.types import Message
+
+    runs = tmp_path / "evals" / "runs"
+    runs.mkdir(parents=True)
+    messages = [Message(role="user", text="hi\x1b[2J"), Message(role="assistant", text="yo\x1b[2J")]
+    record = {"case_id": "c1", "stopped": "done", "steps": 1, "tokens": 1, "seconds": 0.1,
+              "messages": messages_to_json(messages), "answer": "yo"}
+    (runs / "esc.jsonl").write_text(_json.dumps(record) + "\n")
+    assert main(["eval", "show", "esc", "c1"]) == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out and out.count("\\x1b[2J") == 2

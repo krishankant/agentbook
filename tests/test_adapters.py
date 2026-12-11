@@ -78,3 +78,70 @@ def test_local_ollama_turns_thinking_off():
     except RuntimeError:
         pass
     assert seen["reasoning_effort"] == "none"
+
+
+def _status_error(sdk, cls, status: int):
+    import httpx2
+
+    request = httpx2.Request("POST", "https://api.example/v1")
+    return cls("boom", response=httpx2.Response(status, request=request), body=None)
+
+
+def _openai_raising(exc):
+    from kestrel.models.openai_compat import OpenAICompatModel
+
+    model = OpenAICompatModel("m", base_url="https://api.example/v1", api_key="k")
+
+    def boom(**_):
+        raise exc
+
+    model._client.chat.completions.create = boom
+    return model
+
+
+def test_openai_timeout_rate_limit_and_5xx_are_transient():
+    import httpx2
+    import openai
+    import pytest
+
+    from kestrel.models.base import TransientModelError
+
+    for exc in (openai.APITimeoutError(request=httpx2.Request("POST", "https://api.example/v1")),
+                _status_error(openai, openai.RateLimitError, 429),
+                _status_error(openai, openai.InternalServerError, 503)):
+        with pytest.raises(TransientModelError):
+            _openai_raising(exc).complete("s", [Message(role="user", text="hi")], [])
+
+
+def test_openai_bad_request_is_not_transient():
+    import openai
+    import pytest
+
+    from kestrel.models.base import ModelError, TransientModelError
+
+    with pytest.raises(ModelError) as info:
+        _openai_raising(_status_error(openai, openai.BadRequestError, 400)).complete(
+            "s", [Message(role="user", text="hi")], [])
+    assert not isinstance(info.value, TransientModelError)
+
+
+def test_anthropic_timeout_is_transient_not_unreachable():
+    import httpx2
+    import anthropic
+    import pytest
+
+    from kestrel.models.anthropic import AnthropicModel
+    from kestrel.models.base import ModelUnavailable, TransientModelError
+
+    for exc in (anthropic.APITimeoutError(request=httpx2.Request("POST", "https://api.example/v1")),
+                _status_error(anthropic, anthropic.RateLimitError, 429),
+                _status_error(anthropic, anthropic.InternalServerError, 500)):
+        model = AnthropicModel("m", api_key="k")
+
+        def boom(exc=exc, **_):
+            raise exc
+
+        model._client.messages.create = boom
+        with pytest.raises(TransientModelError) as info:
+            model.complete("s", [Message(role="user", text="hi")], [])
+        assert not isinstance(info.value, ModelUnavailable)
