@@ -68,3 +68,87 @@ def test_session_secret_and_dev_flag():
     assert s.session_secret == "abc" and s.dev is True
     s = load_settings({"KESTREL_SESSION_SECRET": " ", "KESTREL_DEV": "yes"})
     assert s.session_secret is None and s.dev is False  # blank means unset; only "1" turns dev on
+
+
+GOOD_PROD = {
+    "KESTREL_ENV": "production", "KESTREL_PROVIDER": "openai", "KESTREL_MODEL": "gpt-x-mini",
+    "KESTREL_SESSION_SECRET": "x" * 32,
+}
+
+
+def test_env_and_store_parse():
+    from kestrel.config import load_settings
+
+    s = load_settings({"KESTREL_ENV": "Production", "KESTREL_STORE": "firestore"})
+    assert s.env == "production" and s.store == "firestore"
+    s = load_settings({})
+    assert s.env == "dev" and s.store == "sqlite"
+    import pytest
+    with pytest.raises(ValueError, match="KESTREL_ENV"):
+        load_settings({"KESTREL_ENV": "prod"})
+
+
+def test_good_production_settings_pass():
+    from kestrel.config import check_production, load_settings
+
+    assert check_production(load_settings(GOOD_PROD)) == []
+
+
+def test_check_production_lists_every_problem():
+    from kestrel.config import check_production, load_settings
+
+    bad = {"KESTREL_ENV": "production", "KESTREL_PROVIDER": "fake", "KESTREL_SESSION_SECRET": "short",
+           "KESTREL_DEV": "1", "KESTREL_EVAL_CACHE": "replay", "KESTREL_GUARDS": "off"}
+    problems = check_production(load_settings(bad))
+    assert len(problems) == 5  # all at once, not one per restart
+    text = " ".join(problems)
+    for word in ("KESTREL_PROVIDER", "KESTREL_SESSION_SECRET", "KESTREL_DEV", "KESTREL_EVAL_CACHE", "KESTREL_GUARDS"):
+        assert word in text
+
+
+def test_missing_secret_is_a_problem():
+    from kestrel.config import check_production, load_settings
+
+    env = {k: v for k, v in GOOD_PROD.items() if k != "KESTREL_SESSION_SECRET"}
+    assert any("KESTREL_SESSION_SECRET" in p for p in check_production(load_settings(env)))
+
+
+def test_openai_requires_model_name():
+    from kestrel.config import check_production, load_settings
+
+    env = {**GOOD_PROD, "KESTREL_MODEL": " "}
+    assert any("KESTREL_MODEL" in p for p in check_production(load_settings(env)))
+
+
+def test_secret_never_in_settings_repr():
+    from kestrel.config import load_settings
+
+    s = load_settings(GOOD_PROD)
+    assert "x" * 32 not in repr(s) and "x" * 32 not in str(s)
+    assert s.session_secret == "x" * 32  # still usable
+
+
+def test_serve_refuses_bad_production_settings(monkeypatch, capsys):
+    import uvicorn
+
+    from kestrel.cli import main
+
+    started = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: started.append(1))
+    monkeypatch.setenv("KESTREL_ENV", "production")
+    assert main(["serve"]) == 2
+    err = capsys.readouterr().err
+    assert "KESTREL_PROVIDER" in err and "KESTREL_SESSION_SECRET" in err and not started
+
+
+def test_serve_starts_with_good_production_settings(monkeypatch):
+    import uvicorn
+
+    from kestrel.cli import main
+
+    started = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: started.append(1))
+    for k, v in GOOD_PROD.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    assert main(["serve"]) == 0 and started

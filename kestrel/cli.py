@@ -233,8 +233,18 @@ def _serve(args) -> int:
 
     from kestrel.web.app import create_app
 
+    from kestrel.config import check_production
+
+    settings = load_settings()
+    if settings.env == "production":
+        problems = check_production(settings)
+        if problems:  # refuse to start, and say everything that is wrong at once
+            print("kestrel: not starting: these settings aren't safe for customers:", file=sys.stderr)
+            for problem in problems:
+                print(f"  - {problem}", file=sys.stderr)
+            return 2
     port = args.port or int(os.environ.get("PORT", "") or 8080)  # Cloud Run sets PORT
-    uvicorn.run(create_app(), host=args.host, port=port, log_level="info")
+    uvicorn.run(create_app(settings), host=args.host, port=port, log_level="info")
     return 0
 
 

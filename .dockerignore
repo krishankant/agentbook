@@ -1,0 +1,21 @@
+# What the image build never sees (chapter 24). Secrets, local data and anything the
+# running service doesn't need stay out of the image and out of the upload.
+# A leading / means "at the top only": kestrel/evals is code the service needs.
+/.git
+/.github
+/.env
+/.env.*
+/var
+/.venv
+/.fastembed
+/.pytest_cache
+**/__pycache__
+/.superpowers
+/.playwright-mcp
+/evals
+/tests
+/tools
+/book
+/docs
+/_site
+**/*.png

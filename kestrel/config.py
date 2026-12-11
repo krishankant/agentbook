@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from kestrel.models.base import ChatModel, ModelUnavailable
 
@@ -14,6 +14,9 @@ RETRIEVERS = ("hybrid", "rerank", "keyword", "bm25", "vector")  # the first is t
 EVAL_CACHE_MODES = ("off", "record", "replay")
 GUARD_MODES = ("output", "off", "on")  # the first is the default
 GUARD_PROVIDERS = ("ollama", "fake")
+ENVS = ("dev", "production")       # the first is the default
+STORES = ("sqlite", "firestore")
+MIN_SECRET_BYTES = 32
 DEFAULT_MODELS = {"fake": "fake", "ollama": "qwen3.5:4b", "anthropic": "claude-haiku-5-5", "openai": ""}
 
 
@@ -34,8 +37,11 @@ class Settings:
     guard_provider: str = "ollama"  # ollama, fake (tests)
     guard_model: str = "llama-guard3:1b"
     version: str = "dev"            # which build is answering: the git commit, set at deploy (chapter 23)
-    session_secret: str | None = None  # signs the sign-in cookie (chapter 23); from Secret Manager in production
+    # Signs the sign-in cookie (chapter 23); from Secret Manager in production. Never shown by repr().
+    session_secret: str | None = field(default=None, repr=False)
     dev: bool = False               # KESTREL_DEV=1: local http, so the cookie can't be Secure-only
+    env: str = "dev"                # dev or production: production refuses unsafe settings (chapter 24)
+    store: str = "sqlite"           # sqlite (a local file) or firestore (Cloud Run, chapter 25)
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -60,7 +66,32 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         version=env.get("KESTREL_VERSION", "").strip() or "dev",
         session_secret=env.get("KESTREL_SESSION_SECRET", "").strip() or None,
         dev=env.get("KESTREL_DEV", "").strip() == "1",
+        env=_choice(env, "KESTREL_ENV", ENVS),
+        store=_choice(env, "KESTREL_STORE", STORES),
     )
+
+
+def check_production(settings: Settings) -> list[str]:
+    """Everything wrong with these settings for real customers, all at once (chapter 24).
+
+    A list, not the first problem: fixing a deploy one restart at a time is slow.
+    """
+    problems = []
+    if settings.provider == "fake":
+        problems.append("KESTREL_PROVIDER is fake: customers would get scripted answers")
+    if settings.provider == "openai" and not settings.model:
+        problems.append("KESTREL_MODEL is empty: the openai provider has no default model")
+    if not settings.session_secret:
+        problems.append("KESTREL_SESSION_SECRET is not set: sign-ins would end at every restart")
+    elif len(settings.session_secret.encode()) < MIN_SECRET_BYTES:
+        problems.append(f"KESTREL_SESSION_SECRET is shorter than {MIN_SECRET_BYTES} bytes: too easy to guess")
+    if settings.dev:
+        problems.append("KESTREL_DEV=1: the sign-in cookie would be sent over plain http")
+    if settings.eval_cache != "off":
+        problems.append(f"KESTREL_EVAL_CACHE is {settings.eval_cache}: production must call the model, not recordings")
+    if settings.guards == "off":
+        problems.append("KESTREL_GUARDS is off: replies would reach customers unchecked")
+    return problems
 
 
 def _choice(env: Mapping[str, str], name: str, allowed: tuple[str, ...]) -> str:
