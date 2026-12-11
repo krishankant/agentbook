@@ -1,0 +1,131 @@
+"""deploy/*.sh against a stub gcloud that records each call (chapter 25). Nothing here reaches Google Cloud."""
+
+import os
+import stat
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+STUB = r'''#!/bin/bash
+# records argv (one call per line) and, for --data-file=-, what arrived on stdin
+printf '%s\n' "$*" >> "$GCLOUD_LOG"
+for a in "$@"; do [ "$a" = "--data-file=-" ] && cat >> "$GCLOUD_STDIN" && printf '\n' >> "$GCLOUD_STDIN"; done
+case "$*" in
+  "config get-value project") printf '%s\n' "$STUB_PROJECT"; exit 0 ;;
+esac
+if [ -n "${STUB_MISSING:-}" ] && printf '%s' "$*" | grep -q -- "$STUB_MISSING"; then exit 1; fi
+case "$*" in
+  *"secrets versions describe"*) echo "projects/p/secrets/x/versions/3" ;;
+  *"billing projects describe"*) echo "billingAccounts/0000-1111-2222" ;;
+  *"run services describe"*) echo "https://kestrel-abc-uc.a.run.app" ;;
+esac
+exit 0
+'''
+
+
+@pytest.fixture
+def stub(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gcloud = bin_dir / "gcloud"
+    gcloud.write_text(STUB)
+    gcloud.chmod(gcloud.stat().st_mode | stat.S_IEXEC)
+    return tmp_path
+
+
+def run(stub, script, *args, stdin="", **env):
+    base = {"PATH": f"{stub / 'bin'}:/usr/bin:/bin", "HOME": str(stub), "GCLOUD_LOG": str(stub / "log"),
+            "GCLOUD_STDIN": str(stub / "stdin"), "STUB_PROJECT": "kestrel-demo", "KESTREL_GCP_PROJECT": "kestrel-demo",
+            "KESTREL_MODEL": "gpt-x-mini"}
+    p = subprocess.run(["/bin/bash", str(ROOT / "deploy" / script), *args], input=stdin, capture_output=True,
+                       text=True, env={**base, **env}, cwd=ROOT, timeout=60)
+    calls = (stub / "log").read_text().splitlines() if (stub / "log").exists() else []
+    return p, calls
+
+
+def _changes(calls):
+    return [c for c in calls if any(w in c.split() for w in ("delete", "create", "deploy", "add-iam-policy-binding"))]
+
+
+def test_down_refuses_blank_project(stub):
+    p, calls = run(stub, "down.sh", "--yes", KESTREL_GCP_PROJECT="  ")
+    assert p.returncode != 0 and "KESTREL_GCP_PROJECT" in p.stderr and _changes(calls) == []
+
+
+def test_down_refuses_project_mismatch(stub):
+    p, calls = run(stub, "down.sh", "--yes", STUB_PROJECT="someone-elses-project")
+    assert p.returncode != 0 and "someone-elses-project" in p.stderr and _changes(calls) == []
+
+
+def test_down_requires_yes(stub):
+    p, calls = run(stub, "down.sh")
+    assert p.returncode != 0 and "--yes" in p.stderr and _changes(calls) == []
+
+
+def test_down_dry_run_lists_only_kestrel(stub):
+    p, calls = run(stub, "down.sh", "--dry-run", "--yes")
+    assert p.returncode == 0, p.stderr
+    assert _changes(calls) == []  # a dry run changes nothing
+    planned = [l for l in p.stdout.splitlines() if l.startswith("+ gcloud") and " delete" in l]
+    assert len(planned) >= 4 and all("kestrel" in l for l in planned)
+    assert not any("firestore" in l for l in planned)  # data stays unless --delete-data
+    assert "budget" in p.stdout.lower()
+
+
+def test_down_deletes_data_only_when_asked(stub):
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes", "--delete-data")
+    assert any(l.startswith("+ gcloud firestore databases delete") for l in p.stdout.splitlines())
+
+
+def test_down_real_run_deletes(stub):
+    p, calls = run(stub, "down.sh", "--yes")
+    assert p.returncode == 0, p.stderr
+    deleted = [c for c in calls if " delete" in c]
+    assert any(c.startswith("run services delete kestrel") for c in deleted)
+    assert all("kestrel" in c for c in deleted)
+
+
+def test_up_never_puts_secret_in_argv(stub):
+    p, calls = run(stub, "up.sh", stdin="sk-SECRET-123\n", STUB_MISSING="secrets describe")
+    assert p.returncode == 0, p.stderr
+    assert not any("sk-SECRET-123" in c for c in calls) and "sk-SECRET-123" not in p.stdout + p.stderr
+    stdin = (stub / "stdin").read_text().splitlines()
+    assert "sk-SECRET-123" in stdin
+    session = [s for s in stdin if s != "sk-SECRET-123"]
+    assert len(session) == 1 and len(session[0]) >= 43 and not any(session[0] in c for c in calls)
+
+
+def test_up_sets_max_instances_and_labels(stub):
+    p, calls = run(stub, "up.sh")
+    assert p.returncode == 0, p.stderr
+    deploy, = [c for c in calls if c.startswith("run deploy kestrel")]
+    for flag in ("--max-instances=2", "--min-instances=0", "--labels=app=kestrel", "--source=.",
+                 "--service-account=kestrel-run@kestrel-demo.iam.gserviceaccount.com", "--timeout=60"):
+        assert flag in deploy.split(), flag
+    assert "KESTREL_STORE=firestore" in deploy and "KESTREL_MODEL=gpt-x-mini" in deploy
+    assert "kestrel-openai-key:3" in deploy and ":latest" not in deploy  # secrets pinned to a version
+    assert not any(c.startswith("secrets create") for c in calls)  # they existed already
+
+
+def test_up_requires_model(stub):
+    p, calls = run(stub, "up.sh", KESTREL_MODEL="")
+    assert p.returncode != 0 and "KESTREL_MODEL" in p.stderr and _changes(calls) == []
+
+
+def test_up_grants_secret_access_per_secret(stub):
+    _, calls = run(stub, "up.sh")
+    grants = [c for c in calls if "secretmanager.secretAccessor" in c]
+    assert grants and all(c.startswith("secrets add-iam-policy-binding kestrel-") for c in grants)
+
+
+def test_budget_has_three_alerts_and_amount(stub):
+    p, calls = run(stub, "budget.sh", KESTREL_BUDGET_USD="15", STUB_MISSING="budgets list")
+    assert p.returncode == 0, p.stderr
+    create, = [c for c in calls if c.startswith("billing budgets create")]
+    assert "--budget-amount=15USD" in create.split()
+    assert [a for a in create.split() if a.startswith("--threshold-rule")] == [
+        "--threshold-rule=percent=0.5", "--threshold-rule=percent=0.9", "--threshold-rule=percent=1.0"]
+    assert "--filter-projects=projects/kestrel-demo" in create.split()
+    assert "does not stop" in p.stdout
