@@ -64,3 +64,14 @@ def test_dockerignore_keeps_the_package_code():
     lines = [l.strip() for l in (ROOT / ".dockerignore").read_text().splitlines() if l.strip() and not l.startswith("#")]
     for name in ("evals", "tests", "tools", "docs", "var"):
         assert f"/{name}" in lines and name not in lines, name
+
+
+def test_container_starts_without_uv_or_a_writable_home():
+    # The first real deploy (chapter 25) failed: `uv run` wanted /home/kestrel/.cache, which didn't exist.
+    steps = _instructions()
+    cmd = next(i for i in steps if i.startswith("CMD "))
+    assert '"/app/.venv/bin/kestrel"' in cmd and '"uv"' not in cmd
+    users = " ".join(i for i in steps if "useradd" in i)
+    assert "--create-home" in users or "-m " in users
+    after_index = steps[[i for i, s in enumerate(steps) if "kestrel index" in s][0]:]
+    assert any("HF_HUB_OFFLINE=1" in s for s in after_index if s.startswith("ENV "))  # models are in the image
