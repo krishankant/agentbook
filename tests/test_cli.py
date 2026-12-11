@@ -390,3 +390,23 @@ def test_eval_show_escapes_model_text(capsys, monkeypatch, tmp_path):
     assert main(["eval", "show", "esc", "c1"]) == 0
     out = capsys.readouterr().out
     assert "\x1b" not in out and out.count("\\x1b[2J") == 2
+
+
+def test_serve_starts_uvicorn_with_the_app(monkeypatch):
+    import uvicorn
+
+    seen = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port, **kw: seen.update(app=app, host=host, port=port))
+    assert main(["serve"]) == 0
+    assert seen["host"] == "127.0.0.1" and seen["port"] == 8080
+    assert seen["app"].title == "Kestrel"
+
+
+def test_serve_port_from_env(monkeypatch):
+    import uvicorn
+
+    seen = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port, **kw: seen.update(port=port))
+    monkeypatch.setenv("PORT", "9191")  # Cloud Run tells the container which port to listen on
+    assert main(["serve", "--host", "0.0.0.0"]) == 0
+    assert seen["port"] == 9191

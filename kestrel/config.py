@@ -33,6 +33,7 @@ class Settings:
     guards: str = "output"           # output: the output guard; on: and the input classifier; off (chapter 20)
     guard_provider: str = "ollama"  # ollama, fake (tests)
     guard_model: str = "llama-guard3:1b"
+    version: str = "dev"            # which build is answering: the git commit, set at deploy (chapter 23)
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -54,6 +55,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         guards=_choice(env, "KESTREL_GUARDS", GUARD_MODES),
         guard_provider=_choice(env, "KESTREL_GUARD_PROVIDER", GUARD_PROVIDERS),
         guard_model=env.get("KESTREL_GUARD_MODEL", "").strip() or "llama-guard3:1b",
+        version=env.get("KESTREL_VERSION", "").strip() or "dev",
     )
 
 

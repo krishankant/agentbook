@@ -43,11 +43,12 @@ RERANK_MIN_SCORE = -6.0  # from the scores measured in chapter 11; see the chapt
 
 
 def build_agent(model, store: Store | None = None, session_id: str = "s-ask", verbose: bool = False,
-                hooks: Hooks | None = None, settings: Settings | None = None, customer: str | None = None) -> Agent:
+                hooks: Hooks | None = None, settings: Settings | None = None, customer: str | None = None,
+                retriever: Retriever | None = None, on_step=None) -> Agent:
     if store is None:  # a one-off question gets a throwaway store
         store = SQLiteStore(Path(tempfile.mkdtemp()) / "ask.db")
     settings = settings or load_settings()
-    retriever = make_retriever(settings)
+    retriever = retriever or make_retriever(settings)  # a server builds it once and passes it in
     # Only the reranker's scores separate "no answer" from "answer" well enough to cut on (chapter 11).
     min_score = RERANK_MIN_SCORE if settings.retriever == "rerank" else None
     shop = Shop.load()
@@ -57,7 +58,7 @@ def build_agent(model, store: Store | None = None, session_id: str = "s-ask", ve
     return Agent(model, tools, SYSTEM,
                  context_budget=settings.context_budget, hooks=hooks,
                  input_guard=input_guard, output_guard=output_guard,
-                 on_step=_printer if verbose else (lambda kind, data: None))
+                 on_step=on_step or (_printer if verbose else (lambda kind, data: None)))
 
 
 SHOP_DOMAINS = {"kestrel.example"}   # the only site a reply may link to
@@ -208,6 +209,18 @@ def _search(args) -> int:
     return 0
 
 
+def _serve(args) -> int:
+    import os
+
+    import uvicorn
+
+    from kestrel.web.app import create_app
+
+    port = args.port or int(os.environ.get("PORT", "") or 8080)  # Cloud Run sets PORT
+    uvicorn.run(create_app(), host=args.host, port=port, log_level="info")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kestrel")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -225,13 +238,16 @@ def main(argv: list[str] | None = None) -> int:
     search = sub.add_parser("search", help="show what search_docs would return for a query")
     search.add_argument("query")
     search.add_argument("-k", type=int, default=5, help="how many results (default 5)")
+    serve = sub.add_parser("serve", help="run the web service (chapter 23)")
+    serve.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1)")
+    serve.add_argument("--port", type=int, help="port (default: $PORT, else 8080)")
     add_eval_parser(sub)
     add_attack_parser(sub)
     args = parser.parse_args(argv)
 
     try:
         return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval,
-                "attack": run_attack, "guard": run_guard}[args.command](args)
+                "attack": run_attack, "guard": run_guard, "serve": _serve}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

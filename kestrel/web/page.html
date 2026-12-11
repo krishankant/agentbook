@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kestrel Outfitters · Support</title>
+  <link rel="stylesheet" href="/page.css">
+</head>
+<body>
+  <header>
+    <h1>Kestrel Outfitters</h1>
+    <p class="sub">Support assistant</p>
+  </header>
+  <main>
+    <ol id="log" aria-live="polite"></ol>
+    <p id="status" class="status" hidden></p>
+    <form id="ask">
+      <label for="message" class="visually-hidden">Your message</label>
+      <textarea id="message" rows="2" maxlength="4000" placeholder="Ask about an order, a product or our policies" required></textarea>
+      <button type="submit">Send</button>
+    </form>
+    <p class="foot"><button type="button" id="new" class="link">Start a new conversation</button></p>
+  </main>
+  <script src="/page.js"></script>
+</body>
+</html>

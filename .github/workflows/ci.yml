@@ -31,6 +31,9 @@ jobs:
       - run: uv sync
       - name: unit tests (offline)
         run: uv run pytest -q
+      - name: no unrendered placeholders in the book (backlog B-T4)
+        run: |
+          if grep -rn '@@file' book/; then echo "unrendered @@file placeholder"; exit 1; fi
       - name: dataset checks
         run: uv run kestrel eval stats
       - name: replay the dev split
