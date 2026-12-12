@@ -28,6 +28,7 @@ COOKIE = "kestrel_id"
 COOKIE_SECONDS = 7 * 24 * 3600   # a sign-in lasts a week
 CODE_SECONDS = 10 * 60           # a code lasts 10 minutes
 MAX_ATTEMPTS = 5                 # wrong guesses before a code stops working
+MAX_GUESSES_PER_DAY = 20         # wrong guesses per email per UTC day, across every code issued (final review)
 
 log = logging.getLogger("kestrel.outbox")
 
@@ -71,6 +72,8 @@ class Codes:
         email = email.strip().lower()
         if email not in self.customers:
             return
+        if self._guesses_today(email) >= MAX_GUESSES_PER_DAY:
+            return  # no new code until tomorrow; the caller still says "sent", as for anyone
         code = f"{secrets.randbelow(10**6):06d}"
         self.store.put_record("codes", self._key(email), {
             "hash": self._code_hash(email, code), "expires": self.now() + CODE_SECONDS, "attempts": 0})
@@ -79,6 +82,8 @@ class Codes:
     def verify(self, email: str, code: str) -> str | None:
         """The customer's email if the code is right; None otherwise. A right code works once."""
         email = email.strip().lower()
+        if self._guesses_today(email) >= MAX_GUESSES_PER_DAY:
+            return None  # a new code resets a code's 5 attempts, never this
         key = self._key(email)
         record = self.store.get_record("codes", key)
         if record is None:
@@ -88,9 +93,18 @@ class Codes:
             return None
         if not hmac.compare_digest(record["hash"], self._code_hash(email, code.strip())):
             self.store.put_record("codes", key, {**record, "attempts": record["attempts"] + 1})
+            day = self._day_key(email)
+            self.store.put_record("guesses", day, {"n": self._guesses_today(email) + 1})
             return None
         self.store.delete_record("codes", key)
         return email
+
+    def _guesses_today(self, email: str) -> int:
+        return (self.store.get_record("guesses", self._day_key(email)) or {}).get("n", 0)
+
+    def _day_key(self, email: str) -> str:
+        day = int(self.now() // 86_400)  # the UTC day number
+        return f"{self._key(email)}:{day}"
 
     def _key(self, email: str) -> str:
         return hashlib.sha256(email.encode()).hexdigest()

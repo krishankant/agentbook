@@ -70,8 +70,11 @@ class OpenAICompatModel:
 
         self._sdk = openai
         self._timeout = 120.0
+        # A blank OPENAI_BASE_URL (deploy/env.example lists it empty) means the default, never "" (final review).
+        base_url = base_url or os.environ.get("OPENAI_BASE_URL", "").strip() or "https://api.openai.com/v1"
         self._client = openai.OpenAI(base_url=base_url, api_key=key, timeout=self._timeout, max_retries=0)
         self.name = model
+        self.call_timeout: float | None = None  # set by RetryingModel to the time left (final review)
 
     def complete(self, system: str, messages: list[Message], tools: list[ToolSpec]) -> ModelResponse:
         kwargs: dict[str, Any] = {"model": self.name, "messages": to_openai_messages(messages, system)}
@@ -85,6 +88,8 @@ class OpenAICompatModel:
                 for t in tools
             ]
         try:
+            if self.call_timeout is not None:
+                kwargs["timeout"] = self.call_timeout
             resp = self._client.chat.completions.create(**kwargs)
         except self._sdk.APITimeoutError as exc:
             # A timeout is a subclass of a connection error in the SDK, but it
