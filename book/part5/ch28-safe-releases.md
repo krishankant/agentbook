@@ -99,7 +99,7 @@ A **tag** gives a revision its own address: `canary---kestrel-….run.app` reach
 
 ### 4.2 Promote and rollback
 
-`promote` sends 100% to the latest revision. `rollback` sends 100% back to the revision tagged `stable`, read from the service's own description:
+`promote` sends 100% to the revision tagged `canary`, by name. (At the tag `ch28` it used `--to-latest`. The book's final review found why that's unsafe: "latest" means the newest revision that's *ready*, which may not be the canary that passed its smoke test. Since then, `promote` names the canary, and refuses one that has no traffic, because its smoke test failed. Take `deploy/release.sh` from the branch's latest commit.) `rollback` sends 100% back to the revision tagged `stable`, read from the service's own description:
 
 ```bash title="deploy/release.sh"
   rollback)

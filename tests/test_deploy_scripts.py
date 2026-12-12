@@ -1,5 +1,7 @@
 """deploy/*.sh against a stub gcloud that records each call (chapter 25). Nothing here reaches Google Cloud."""
 
+import copy
+
 import os
 import stat
 import subprocess
@@ -290,10 +292,28 @@ def test_release_never_shifts_traffic_when_smoke_fails(stub):
     assert not any("--to-tags" in c or "--to-latest" in c for c in calls)
 
 
-def test_promote_sends_all_traffic_to_latest(stub):
-    p, calls = run(stub, "release.sh", "promote")
+CANARY_AT_10 = {"status": {"latestCreatedRevisionName": "kestrel-v-new-0101", "traffic": [
+    {"revisionName": "kestrel-00009-old", "percent": 90, "tag": "stable"},
+    {"revisionName": "kestrel-v-new-0101", "percent": 10, "tag": "canary"}]}}
+
+
+def test_promote_sends_all_traffic_to_the_canary_by_name(stub):
+    # Final review: --to-latest goes to the latest *ready* revision, which need not be the canary.
+    p, calls = run(stub, "release.sh", "promote", STUB_DESCRIBE_JSON=describe(stub, CANARY_AT_10))
     assert p.returncode == 0, p.stderr
-    assert any("update-traffic" in c and "--to-latest" in c for c in calls)
+    moves = [c for c in calls if "update-traffic" in c]
+    assert len(moves) == 1 and "--to-revisions=kestrel-v-new-0101=100" in moves[0]
+    assert not any("--to-latest" in c for c in calls)
+
+
+def test_promote_refuses_a_canary_with_no_traffic(stub):
+    # A canary whose smoke test failed never got its 10%; promoting it would skip the gate.
+    data = copy.deepcopy(CANARY_AT_10)
+    data["status"]["traffic"] = [{"revisionName": "kestrel-00009-old", "percent": 100, "tag": "stable"},
+                                 {"revisionName": "kestrel-v-new-0101", "tag": "canary"}]
+    p, calls = run(stub, "release.sh", "promote", STUB_DESCRIBE_JSON=describe(stub, data))
+    assert p.returncode != 0 and "no traffic" in p.stderr
+    assert not any("update-traffic" in c for c in calls)
 
 
 def test_canary_percent_must_be_1_to_50(stub):
@@ -381,7 +401,8 @@ def test_gameday_end_removes_the_tag(stub):
 
 def test_promote_refuses_when_the_latest_revision_is_a_gameday(stub):
     data = {"status": {"latestCreatedRevisionName": "kestrel-gameday-061500", "traffic": [
-        {"revisionName": "kestrel-00009-new", "percent": 100}]}}
+        {"revisionName": "kestrel-00009-new", "percent": 90},
+        {"revisionName": "kestrel-gameday-061500", "percent": 10, "tag": "canary"}]}}
     p, calls = run(stub, "release.sh", "promote", STUB_DESCRIBE_JSON=describe(stub, data))
     assert p.returncode != 0 and "game day" in p.stderr
     assert not any("update-traffic" in c for c in calls)
