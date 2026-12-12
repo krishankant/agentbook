@@ -104,3 +104,10 @@ def test_only_the_gates_own_runs_are_deleted():
 
     names = sorted(p.name for p in scratch_runs())
     assert names == ["attacks-launch-live.jsonl", "attacks-launch-worst.jsonl", "launch.jsonl"]  # never "prelaunch"
+
+
+def test_teardown_check_needs_the_keyless_deploy_identity_deleted_or_gone(facts):
+    assert "teardown" not in failing(facts)  # the fixture's plan reports both as already gone
+    facts.down_plan = "\n".join(l for l in facts.down_plan.splitlines() if "kestrel-deployer" not in l
+                                 and "kestrel-github" not in l)  # an old down.sh that doesn't know about them
+    assert "teardown" in failing(facts)

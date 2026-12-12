@@ -1,5 +1,7 @@
 """deploy/*.sh against a stub gcloud that records each call (chapter 25). Nothing here reaches Google Cloud."""
 
+import copy
+
 import os
 import stat
 import subprocess
@@ -150,7 +152,8 @@ def test_up_dry_run_on_a_fresh_project_changes_nothing(stub):
 
 def test_down_dry_run_shows_role_removals(stub):
     p, _ = run(stub, "down.sh", "--dry-run", "--yes")
-    assert p.stdout.count("remove-iam-policy-binding") == 3
+    runtime = [l for l in p.stdout.splitlines() if "remove-iam-policy-binding" in l and "kestrel-run@" in l]
+    assert len(runtime) == 3  # the runtime account's three roles (the deployer's five are their own test)
 
 
 def test_up_accepts_a_key_without_a_final_newline(stub):
@@ -290,10 +293,28 @@ def test_release_never_shifts_traffic_when_smoke_fails(stub):
     assert not any("--to-tags" in c or "--to-latest" in c for c in calls)
 
 
-def test_promote_sends_all_traffic_to_latest(stub):
-    p, calls = run(stub, "release.sh", "promote")
+CANARY_AT_10 = {"status": {"latestCreatedRevisionName": "kestrel-v-new-0101", "traffic": [
+    {"revisionName": "kestrel-00009-old", "percent": 90, "tag": "stable"},
+    {"revisionName": "kestrel-v-new-0101", "percent": 10, "tag": "canary"}]}}
+
+
+def test_promote_sends_all_traffic_to_the_canary_by_name(stub):
+    # Final review: --to-latest goes to the latest *ready* revision, which need not be the canary.
+    p, calls = run(stub, "release.sh", "promote", STUB_DESCRIBE_JSON=describe(stub, CANARY_AT_10))
     assert p.returncode == 0, p.stderr
-    assert any("update-traffic" in c and "--to-latest" in c for c in calls)
+    moves = [c for c in calls if "update-traffic" in c]
+    assert len(moves) == 1 and "--to-revisions=kestrel-v-new-0101=100" in moves[0]
+    assert not any("--to-latest" in c for c in calls)
+
+
+def test_promote_refuses_a_canary_with_no_traffic(stub):
+    # A canary whose smoke test failed never got its 10%; promoting it would skip the gate.
+    data = copy.deepcopy(CANARY_AT_10)
+    data["status"]["traffic"] = [{"revisionName": "kestrel-00009-old", "percent": 100, "tag": "stable"},
+                                 {"revisionName": "kestrel-v-new-0101", "tag": "canary"}]
+    p, calls = run(stub, "release.sh", "promote", STUB_DESCRIBE_JSON=describe(stub, data))
+    assert p.returncode != 0 and "no traffic" in p.stderr
+    assert not any("update-traffic" in c for c in calls)
 
 
 def test_canary_percent_must_be_1_to_50(stub):
@@ -381,7 +402,50 @@ def test_gameday_end_removes_the_tag(stub):
 
 def test_promote_refuses_when_the_latest_revision_is_a_gameday(stub):
     data = {"status": {"latestCreatedRevisionName": "kestrel-gameday-061500", "traffic": [
-        {"revisionName": "kestrel-00009-new", "percent": 100}]}}
+        {"revisionName": "kestrel-00009-new", "percent": 90},
+        {"revisionName": "kestrel-gameday-061500", "percent": 10, "tag": "canary"}]}}
     p, calls = run(stub, "release.sh", "promote", STUB_DESCRIBE_JSON=describe(stub, data))
     assert p.returncode != 0 and "game day" in p.stderr
     assert not any("update-traffic" in c for c in calls)
+
+
+def test_down_deletes_alert_policies_before_the_metrics_they_use(stub):
+    # The real teardown failed: "Cannot delete metric kestrel-not-done. That metric is still used in an
+    # alerting policy." Policies (and their channel) go first.
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes", STUB_POLICIES="1")
+    planned = [l for l in p.stdout.splitlines() if l.startswith("+ gcloud")]
+    policy = min(i for i, l in enumerate(planned) if "monitoring policies delete" in l)
+    metric = min(i for i, l in enumerate(planned) if "logging metrics delete" in l)
+    assert policy < metric
+
+
+def test_down_deletes_the_keyless_deploy_identity(stub):
+    # Final review: wif.sh's deployer (run.admin, cloudbuild editor…) and the pool trusting the repo were left.
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes")
+    planned = "\n".join(l for l in p.stdout.splitlines() if l.startswith("+ gcloud"))
+    deployer = "kestrel-deployer@kestrel-demo.iam.gserviceaccount.com"
+    for role in ("roles/run.admin", "roles/cloudbuild.builds.editor", "roles/secretmanager.viewer"):
+        assert f"remove-iam-policy-binding kestrel-demo --member=serviceAccount:{deployer} --role={role}" in planned
+    assert f"iam service-accounts delete {deployer}" in planned
+    assert "workload-identity-pools providers delete github --workload-identity-pool=kestrel-github" in planned
+    assert "workload-identity-pools delete kestrel-github" in planned
+    # the provider before its pool
+    assert planned.index("providers delete github") < planned.index("workload-identity-pools delete kestrel-github")
+
+
+def test_down_says_the_deploy_identity_is_gone_when_wif_was_never_run(stub):
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes", STUB_MISSING="kestrel-github\\|kestrel-deployer")
+    assert "workload-identity-pools delete" not in p.stdout
+    assert "already gone: workload identity pool kestrel-github" in p.stdout
+    assert "already gone: service account kestrel-deployer" in p.stdout
+
+
+def test_not_done_alert_text_agrees_with_the_corrected_runbook():
+    # Final review: the alert still said "roll back if it is new", the rule the game day proved harmful.
+    import json
+    import re
+
+    text = (ROOT / "deploy" / "alerts.sh").read_text()
+    body, = [b for b in re.findall(r"<<JSON\n(.*?)\nJSON\n", text, re.S) if "kestrel-not-done" in b]
+    doc = json.loads(body.replace("$CHANNELS", "[]"))["documentation"]["content"]
+    assert "if it is new" not in doc and "serves customers" in doc

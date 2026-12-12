@@ -6,3 +6,5 @@ DRY RUN: nothing will be deleted. Project: kestrel-demo, region: us-central1
 + gcloud artifacts packages delete kestrel --repository=cloud-run-source-deploy --location=us-central1 --project=kestrel-demo --quiet
 + gcloud logging metrics delete kestrel-not-done --project=kestrel-demo --quiet
 + gcloud monitoring policies delete projects/kestrel-demo/alertPolicies/1 --project=kestrel-demo --quiet
+  (already gone: service account kestrel-deployer@kestrel-demo.iam.gserviceaccount.com)
+  (already gone: workload identity pool kestrel-github)

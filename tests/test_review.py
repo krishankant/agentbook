@@ -69,3 +69,13 @@ def test_cli_writes_the_sample(tmp_path, monkeypatch, capsys):
     assert len(files) == 1 and json.loads(files[0].read_text())["why"] == "rated down"
     assert "1 answer" in capsys.readouterr().out
     assert cli.main(["prod", "sample", "--since", "soon"]) == 2
+
+
+def test_review_samples_are_never_committed():
+    # Final review: they hold real customers' questions; a plain `git add evals` would have committed them.
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).parent.parent
+    ignored = subprocess.run(["git", "check-ignore", "-q", "evals/prod-review/2026-12-12.jsonl"], cwd=root)
+    assert ignored.returncode == 0
