@@ -15,7 +15,27 @@ require_project
 echo "== 1. APIs"
 run gcloud services enable run.googleapis.com cloudbuild.googleapis.com secretmanager.googleapis.com \
   firestore.googleapis.com artifactregistry.googleapis.com cloudtrace.googleapis.com \
-  monitoring.googleapis.com logging.googleapis.com iam.googleapis.com --project="$PROJECT"
+  monitoring.googleapis.com logging.googleapis.com iam.googleapis.com observability.googleapis.com \
+  --project="$PROJECT"
+
+# Traces are kept in a "_Trace" bucket. Spans from Cloud Run don't create it (chapter 27), and
+# without it they are dropped, so make sure it exists. gcloud has no stable command for this yet:
+# the REST call gets the token on standard input, never in a command line.
+TRACE_BUCKETS="https://observability.googleapis.com/v1/projects/$PROJECT/locations/us/buckets"
+if [ "${DRY_RUN:-0}" = 1 ]; then
+  echo "+ create the _Trace bucket in us, if it's missing"
+else
+  token="$(gcloud auth print-access-token)"
+  if printf 'Authorization: Bearer %s\n' "$token" \
+      | curl -s -H @- -H "x-goog-user-project: $PROJECT" "$TRACE_BUCKETS" | grep -q '_Trace'; then
+    echo "  (already there: _Trace bucket)"
+  else
+    echo "+ create the _Trace bucket in us"
+    printf 'Authorization: Bearer %s\n' "$token" | curl -s -X POST -H @- -H "x-goog-user-project: $PROJECT" \
+      -H 'content-type: application/json' -d '{}' "$TRACE_BUCKETS?bucketId=_Trace" > /dev/null || true
+  fi
+  unset token
+fi
 
 echo "== 2. Secrets (values from standard input, never from arguments)"
 create_secret() {  # name, then the value on standard input

@@ -66,6 +66,7 @@ else
   echo "Kept: the Firestore database (conversations, returns). Add --delete-data to delete it."
 fi
 
+echo "Not deleted here: the _Trace bucket (traces expire after 30 days; it goes when the project is deleted)."
 echo "Not deleted here: the budget (it costs nothing). To remove it:"
 echo "  gcloud billing budgets list --billing-account=\$(gcloud billing projects describe $PROJECT --format='value(billingAccountName)' | cut -d/ -f2)"
 echo "  gcloud billing budgets delete BUDGET_ID --billing-account=..."

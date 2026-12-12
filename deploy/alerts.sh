@@ -78,7 +78,7 @@ JSON
 policy kestrel-spend-80 <<JSON
 {"displayName": "kestrel-spend-80", "userLabels": {"app": "kestrel"}, "combiner": "OR",
  "notificationChannels": $CHANNELS,
- "documentation": {"content": "Kestrel's model spending today passed 80% of KESTREL_DAILY_CAP_USD (${KESTREL_DAILY_CAP_USD:-2}). At 100% it stops answering until midnight UTC."},
+ "documentation": {"mimeType": "text/markdown", "content": "Kestrel's model spending today passed 80% of KESTREL_DAILY_CAP_USD (${KESTREL_DAILY_CAP_USD:-2}). At 100% it stops answering until midnight UTC."},
  "conditions": [{"displayName": "spend warning logged",
    "conditionThreshold": {
      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kestrel-spend-warning\"",

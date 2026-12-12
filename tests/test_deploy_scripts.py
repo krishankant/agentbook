@@ -20,6 +20,7 @@ case "$*" in
   *"secrets versions describe"*) echo "projects/p/secrets/x/versions/3" ;;
   *"billing projects describe"*) echo "billingAccounts/0000-1111-2222" ;;
   *"run services describe"*) echo "https://kestrel-abc-uc.a.run.app" ;;
+  "auth print-access-token") echo "ya29.TOKEN-XYZ" ;;
   *"monitoring policies list"*) [ -n "${STUB_POLICIES:-}" ] && echo "projects/p/alertPolicies/1" ;;
 esac
 exit 0
@@ -33,12 +34,16 @@ def stub(tmp_path):
     gcloud = bin_dir / "gcloud"
     gcloud.write_text(STUB)
     gcloud.chmod(gcloud.stat().st_mode | stat.S_IEXEC)
+    curl = bin_dir / "curl"  # records its arguments and stdin; lists no buckets unless STUB_TRACE_BUCKET is set
+    curl.write_text('#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$CURL_LOG"; cat >> "$CURL_STDIN"\n'
+                    '[ -n "${STUB_TRACE_BUCKET:-}" ] && echo \'{"buckets":[{"name":"x/buckets/_Trace"}]}\'\nexit 0\n')
+    curl.chmod(curl.stat().st_mode | stat.S_IEXEC)
     return tmp_path
 
 
 def run(stub, script, *args, stdin="", **env):
     base = {"PATH": f"{stub / 'bin'}:/usr/bin:/bin", "HOME": str(stub), "GCLOUD_LOG": str(stub / "log"),
-            "GCLOUD_STDIN": str(stub / "stdin"), "STUB_PROJECT": "kestrel-demo", "KESTREL_GCP_PROJECT": "kestrel-demo",
+            "GCLOUD_STDIN": str(stub / "stdin"), "CURL_LOG": str(stub / "curl"), "CURL_STDIN": str(stub / "curl-stdin"), "STUB_PROJECT": "kestrel-demo", "KESTREL_GCP_PROJECT": "kestrel-demo",
             "KESTREL_MODEL": "gpt-x-mini", "KESTREL_PRICE_IN": "0.15", "KESTREL_PRICE_OUT": "0.60"}
     p = subprocess.run(["/bin/bash", str(ROOT / "deploy" / script), *args], input=stdin, capture_output=True,
                        text=True, env={**base, **env}, cwd=ROOT, timeout=60)
@@ -202,3 +207,33 @@ def test_up_turns_on_tracing(stub):
     p, calls = run(stub, "up.sh")
     deploy, = [c for c in calls if c.startswith("run deploy kestrel")]
     assert "KESTREL_TRACE=gcp" in deploy and "KESTREL_GCP_PROJECT=kestrel-demo" in deploy
+
+
+def test_alert_policies_are_valid_json_with_documentation_type():
+    import json
+    import re
+
+    text = (ROOT / "deploy" / "alerts.sh").read_text()
+    bodies = re.findall(r"<<JSON\n(.*?)\nJSON\n", text, re.S)
+    assert len(bodies) == 2
+    for body in bodies:
+        policy = json.loads(body.replace("$CHANNELS", "[]").replace("${KESTREL_DAILY_CAP_USD:-2}", "2"))
+        assert policy["displayName"].startswith("kestrel-") and policy["userLabels"] == {"app": "kestrel"}
+        if "documentation" in policy:  # Cloud Monitoring refuses content without a MIME type
+            assert policy["documentation"]["mimeType"] == "text/markdown"
+
+
+def test_up_creates_the_trace_bucket_when_missing(stub):
+    p, calls = run(stub, "up.sh")
+    assert p.returncode == 0, p.stderr
+    assert any("services enable" in c and "observability.googleapis.com" in c for c in calls)
+    curl = (stub / "curl").read_text()
+    assert "buckets?bucketId=_Trace" in curl and "-X POST" in curl
+    assert "TOKEN-XYZ" not in curl  # the token goes on stdin, never in a command line
+    assert "TOKEN-XYZ" in (stub / "curl-stdin").read_text()
+
+
+def test_up_leaves_an_existing_trace_bucket(stub):
+    p, _ = run(stub, "up.sh", STUB_TRACE_BUCKET="1")
+    assert p.returncode == 0, p.stderr
+    assert "-X POST" not in (stub / "curl").read_text() and "already there: _Trace" in p.stdout
