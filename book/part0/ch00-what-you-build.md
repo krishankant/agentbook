@@ -3,7 +3,7 @@
 > **In this chapter:** what separates one call to a language model from an agent, and an agent on your laptop from an agent in production. You will see the whole system you are about to build on one page, meet Kestrel Outfitters, and set up the repository. No app code yet: chapter 1 writes the first line.
 
 !!! info "What is published"
-    Parts 0–IV (chapters 0–22) and chapters 23–25 (the web service, its packaging, and Cloud Run) are published, with code at tags `ch00` to `ch25`. The rest of Part V (chapters 26–30: observability and releases) is being written. Where this chapter describes those, it describes the plan. The [home page](../index.md#the-whole-system-on-one-page) has a map showing which components exist and which are planned.
+    Parts 0–IV (chapters 0–22) and chapters 23–26 (the web service, its packaging, Cloud Run, and rate limits and cost) are published, with code at tags `ch00` to `ch26`. The rest of Part V (chapters 27–30: observability and releases) is being written. Where this chapter describes those, it describes the plan. The [home page](../index.md#the-whole-system-on-one-page) has a map showing which components exist and which are planned.
 
 ---
 

@@ -76,3 +76,4 @@ nav:
       - "23 · Serving: HTTP, streaming, retries, sign-in": part5/ch23-serving.md
       - "24 · Packaging, config and secrets": part5/ch24-packaging-config-secrets.md
       - "25 · Deploying to Cloud Run": part5/ch25-deploy-cloud-run.md
+      - "26 · Rate limits and cost": part5/ch26-rate-limits-cost.md

@@ -5,9 +5,9 @@ You have called a language model from code. You sent a prompt, got text back, ma
 This book takes you there with one app, built one chapter at a time.
 
 !!! info "Publication status"
-    **Published: Parts 0–IV and chapters 23–25**, with code at git tags `ch00` to `ch25`.
+    **Published: Parts 0–IV and chapters 23–26**, with code at git tags `ch00` to `ch26`.
 
-    **Being written: the rest of Part V, chapters 26–30** (rate limits and cost, tracing, safe releases, incidents, launch). Where earlier chapters mention those, they describe the plan.
+    **Being written: the rest of Part V, chapters 27–30** (tracing, safe releases, incidents, launch). Where earlier chapters mention those, they describe the plan.
 
 ## What you can build now
 
@@ -23,11 +23,11 @@ It runs against a fake model with no API key, against a free local model through
 
 ## Part V: production
 
-[Chapter 23](part5/ch23-serving.md) puts the agent behind an HTTP service with a chat page, streaming, retries and real sign-in, and fixes P4. The rest of Part V, being written, packages it and runs it on **Google Cloud Run**, adds rate limits and a cost cap, tracing, logs and alerts, and releases changes in small, reversible steps. Until those chapters are published, read anything the earlier chapters say about them as intent, not something you can run.
+[Chapter 23](part5/ch23-serving.md) puts the agent behind an HTTP service with a chat page, streaming, retries and real sign-in, and fixes P4. [Chapter 24](part5/ch24-packaging-config-secrets.md) packages it, [chapter 25](part5/ch25-deploy-cloud-run.md) runs it on **Google Cloud Run**, and [chapter 26](part5/ch26-rate-limits-cost.md) adds rate limits and a daily cost cap. The rest of Part V, being written, adds tracing, logs and alerts, and releases changes in small, reversible steps. Until those chapters are published, read anything the earlier chapters say about them as intent, not something you can run.
 
 ## The whole system on one page
 
-The map below shows the major components and which chapters build them. Solid boxes exist in the code at `ch25`. Dashed boxes, labelled *planned*, don't exist yet. Arrows show requests and data. The table after the map gives the detail.
+The map below shows the major components and which chapters build them. Solid boxes exist in the code at `ch26`. Dashed boxes, labelled *planned*, don't exist yet. Arrows show requests and data. The table after the map gives the detail.
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ flowchart LR
     LOOP["orchestrator:<br/>the agent loop<br/>context, limits, hooks<br/>ch. 2–6"]
     subgraph USE["what the loop uses"]
         direction TB
-        MODEL["model interface<br/>fake, Ollama,<br/>Anthropic, OpenAI<br/>ch. 1"]
+        MODEL["model interface<br/>fake, Ollama,<br/>Anthropic, OpenAI<br/>ch. 1, behind a<br/>spend-cap gateway, ch. 26"]
         TOOLS["store tools<br/>policy, approval<br/>ch. 3, 21"]
         SEARCH["search_docs,<br/>retrieval<br/>ch. 7–11"]
         SESS[("sessions<br/>SQLite, ch. 5")]
@@ -50,7 +50,7 @@ flowchart LR
     subgraph AROUND["around it"]
         direction TB
         CHECKS["evals, attack suite,<br/>CI gates<br/>ch. 12–22"]
-        OPS["tracing, rate limits,<br/>cost caps, releases<br/>planned, Part V"]
+        OPS["tracing, alerts,<br/>staged releases<br/>planned, Part V"]
     end
     C --> CLI
     C --> WEB
@@ -68,9 +68,9 @@ flowchart LR
     class OPS planned
 ```
 
-*Figure: Kestrel's architecture at `ch25`. In words: a customer uses the command line or the web service (chapter 23), which signs customers in with an emailed code and keeps each conversation under its owner. Either one runs the orchestrator, the agent loop. The loop calls a model through one interface (a fake model, Ollama, Anthropic or OpenAI) and runs the tools the model asks for. The store tools act only for the customer named by a simulated sign-in, apply the returns policy in code, and in `kestrel chat` ask before starting a return. `search_docs` queries an index of the shop's documents. Conversations are saved in SQLite, or in Firestore on Cloud Run (chapter 25). An output guard checks every reply. Evaluations and attacks run the same loop on recorded or simulated model responses, and gate every change in CI. Dashed and planned for the rest of Part V: tracing, rate limits, cost caps and staged releases.*
+*Figure: Kestrel's architecture at `ch26`. In words: a customer uses the command line or the web service (chapter 23), which signs customers in with an emailed code and keeps each conversation under its owner. Either one runs the orchestrator, the agent loop. The loop calls a model through one interface (a fake model, Ollama, Anthropic or OpenAI), behind a gateway that prices each call and stops at a daily spend cap (chapter 26). It runs the tools the model asks for. The store tools act only for the customer named by a simulated sign-in, apply the returns policy in code, and in `kestrel chat` ask before starting a return. `search_docs` queries an index of the shop's documents. Conversations are saved in SQLite, or in Firestore on Cloud Run (chapter 25). An output guard checks every reply. Evaluations and attacks run the same loop on recorded or simulated model responses, and gate every change in CI. The web service rate-limits each person (chapter 26). Dashed and planned for the rest of Part V: tracing, alerts and staged releases.*
 
-| Component | Where in the code | Chapters | Status at `ch25` |
+| Component | Where in the code | Chapters | Status at `ch26` |
 | --- | --- | --- | --- |
 | Command line (`ask`, `chat`, `search`, `index`, `eval`, `attack`, `serve`, `sessions`) | `kestrel/cli.py` | 1–23 | built |
 | Orchestrator: loop, context budget, limits, hooks, audit log | `kestrel/loop.py`, `context.py`, `hooks.py` | 2, 4, 6 | built |
@@ -84,7 +84,8 @@ flowchart LR
 | HTTP service: streaming, retries, sign-in, chat page | `kestrel/web/`, `kestrel/resilience.py` | 23 | built |
 | Packaging: image, settings checked at start, secrets from the environment | `Dockerfile`, `.dockerignore`, `kestrel/config.py` | 24 | built (image simulated; first real build in ch. 25) |
 | Cloud Run, Firestore, budget, teardown | `deploy/`, `kestrel/storage_firestore.py` | 25 | built; deployed and checked live |
-| Tracing, logs, alerts, rate limits, cost caps, staged releases | none yet | Part V | planned |
+| Rate limits, model gateway, daily spend cap | `kestrel/limits.py`, `kestrel/gateway.py` | 26 | built; checked live |
+| Tracing, logs, alerts, staged releases | none yet | Part V | planned |
 
 Each part's recap ([I](part1/ch06-limits-hooks.md#7-part-i-recap-the-agent-so-far), [II](part2/ch11-grounded-citations.md#7-part-ii-recap-kestrels-knowledge), [III](part3/ch16-ci-gate.md#7-part-iii-recap-measuring-kestrel), [IV](part4/ch22-red-team-ci.md#7-part-iv-recap)) says which of these boxes that part added.
 
@@ -119,7 +120,7 @@ uv run pytest -q         # passes at every tag, with no API key
 
 ## What costs money
 
-**Nothing in the published chapters.** Every test runs against a fake model that needs no key and gives the same answer every time. When you want a real model on your laptop, the book uses [Ollama](https://ollama.com), which is free and runs locally. Using a hosted model (Anthropic or OpenAI) is optional and needs your own API key. Part V, when it is published, will deploy to Google Cloud, which needs an account with billing enabled. Its plan includes a budget alert, a cap on how many servers can start, and the command that deletes everything again.
+**Nothing in the published chapters.** Every test runs against a fake model that needs no key and gives the same answer every time. When you want a real model on your laptop, the book uses [Ollama](https://ollama.com), which is free and runs locally. Using a hosted model (Anthropic or OpenAI) is optional and needs your own API key. Part V deploys to Google Cloud, which needs an account with billing enabled. Chapter 25 sets a budget alert, a cap on how many servers can start, and the command that deletes everything again, and chapter 26 adds a daily cap on model spending.
 
 ## Where to start
 
