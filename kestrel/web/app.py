@@ -21,6 +21,7 @@ import re
 import secrets
 import threading
 import time
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -113,7 +114,17 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                                          settings.daily_cap_usd, fallback=fallback)
     bucket = TokenBucket(settings.rate_per_min, settings.rate_burst, clock)
     tracer = tracer or setup_telemetry(settings)  # chapter 27: KESTREL_TRACE=off sends spans nowhere
-    app = FastAPI(title="Kestrel", docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        # Chapter 28: warm the instance before it takes traffic. Building the retriever is quick;
+        # the models load on the first search (chapter 27's cold trace), so run one search here.
+        # Uvicorn opens the port only after this, and Cloud Run waits for the port.
+        if settings.warm:
+            with tracer.start_as_current_span("warm"):
+                shared_retriever().search("returns policy", k=1)
+        yield
+
+    app = FastAPI(title="Kestrel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     retriever: list[Retriever] = []
     lock = threading.Lock()
@@ -222,7 +233,7 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     @app.get("/health")  # Cloud Run answers paths ending in "z" itself, so /healthz never arrives there
     @app.get("/healthz")
     def healthz() -> dict:
-        return {"ok": True, "version": settings.version, "prompt": PROMPT}
+        return {"ok": True, "version": settings.version, "prompt": PROMPT, "model": settings.model}
 
     @app.post("/chat")
     def chat(body: ChatIn, request: Request) -> StreamingResponse:

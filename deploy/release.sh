@@ -1,0 +1,75 @@
+#!/bin/bash
+# Release a new version of Kestrel in small, reversible steps (chapter 28).
+#   bash deploy/release.sh canary 10   # deploy with no traffic, smoke-test it, then give it 10%
+#   bash deploy/release.sh promote     # give the new revision all the traffic
+#   bash deploy/release.sh rollback    # give all the traffic back to the revision tagged "stable"
+# Needs KESTREL_GCP_PROJECT, and for canary the same settings as deploy/up.sh (model and prices).
+. "$(dirname "$0")/lib.sh"
+
+SMOKE="${KESTREL_SMOKE:-uv run kestrel smoke}"   # tests replace it with true or false
+
+describe_json() {
+  gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json
+}
+
+# Read one fact out of the service's description. Never guessed: if it isn't there, we stop.
+from_service() {  # what: serving | stable | url
+  describe_json | python3 -c '
+import json, sys
+what, status = sys.argv[1], json.load(sys.stdin).get("status", {})
+traffic = status.get("traffic", [])
+if what == "url":
+    print(status.get("url", ""))
+elif what == "serving":   # the revision with the largest share of traffic now
+    live = [t for t in traffic if t.get("percent", 0) > 0 and t.get("revisionName")]
+    print(max(live, key=lambda t: t["percent"])["revisionName"] if live else "")
+elif what == "stable":    # the revision tagged "stable" by the last canary
+    print(next((t["revisionName"] for t in traffic if t.get("tag") == "stable" and t.get("revisionName")), ""))
+' "$1"
+}
+
+case "${1:-}" in
+  canary)
+    pct="${2:-}"
+    case "$pct" in ''|*[!0-9]*) die "canary needs a percentage from 1 to 50, e.g.: release.sh canary 10" ;; esac
+    [ "$pct" -ge 1 ] && [ "$pct" -le 50 ] || die "canary needs a percentage from 1 to 50"
+    require_model_settings
+    require_project
+
+    echo "== 1. Remember what serves now, so rollback knows where to go"
+    serving="$(from_service serving)"
+    [ -n "$serving" ] || die "no revision is serving traffic; deploy with deploy/up.sh first"
+    run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --update-tags="stable=$serving" --quiet
+
+    echo "== 2. Deploy the new version with no traffic, at its own address"
+    deploy_kestrel --no-traffic --tag=canary --revision-suffix="v-$(git rev-parse --short HEAD 2>/dev/null || echo dev)-$(date -u +%H%M%S)"
+    url="$(from_service url)"
+    canary="${url/https:\/\//https://canary---}"
+    echo "The new revision answers at $canary (no customer traffic yet)"
+
+    echo "== 3. Smoke test: five questions it must answer properly"
+    if [ "${DRY_RUN:-0}" = 1 ]; then echo "+ $SMOKE $canary"
+    elif ! $SMOKE "$canary"; then
+      die "smoke test failed: traffic was NOT shifted. $serving still serves everyone. Fix it, or look at $canary"
+    fi
+
+    echo "== 4. Give it $pct% of the traffic"
+    run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --to-tags="canary=$pct" --quiet
+    echo "Now watch it (chapter 27). Then: release.sh promote, or release.sh rollback."
+    ;;
+  promote)
+    require_project
+    run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" --to-latest --quiet
+    ;;
+  rollback)
+    require_project
+    stable="$(from_service stable)"
+    [ -n "$stable" ] || die "no revision is tagged stable; list them with: gcloud run revisions list --service=$SERVICE --region=$REGION"
+    run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --to-revisions="$stable=100" --quiet
+    echo "All traffic is back on $stable."
+    ;;
+  *) die "usage: release.sh canary <percent> | promote | rollback" ;;
+esac

@@ -53,6 +53,7 @@ class Settings:
     # Chapter 27: where traces go (off, console, gcp), and the project they belong to.
     trace: str = "off"
     gcp_project: str | None = None
+    warm: bool = False              # run one search at start-up, before taking traffic (chapter 28)
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -87,6 +88,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         fallback_model=env.get("KESTREL_FALLBACK_MODEL", "").strip() or None,
         trace=_choice(env, "KESTREL_TRACE", TRACE_MODES),
         gcp_project=env.get("KESTREL_GCP_PROJECT", "").strip() or None,
+        warm=env.get("KESTREL_WARM", "").strip() == "1"
+        or (env.get("KESTREL_WARM", "").strip() == "" and env.get("KESTREL_ENV", "").strip().lower() == "production"),
     )
 
 

@@ -124,3 +124,21 @@ def test_loading_and_saving_the_session_are_spans(traced):
     root = spans["http /chat"]
     for name in ("store.load_session", "store.save_session"):
         assert spans[name].parent.span_id == root.context.span_id, name
+
+
+def test_warm_start_runs_one_search_before_serving(tmp_path):
+    exporter = InMemorySpanExporter()
+    settings = load_settings({"KESTREL_DEV": "1", "KESTREL_WARM": "1"})
+    app = create_app(settings, model_factory=FakeModel, store=SQLiteStore(tmp_path / "k.db"),
+                     tracer=setup_telemetry(settings, exporter=exporter))
+    with TestClient(app, base_url="https://testserver") as c:  # `with` runs the start-up hook
+        names = [s.name for s in exporter.get_finished_spans()]
+        assert "warm" in names and "retriever.load" in names
+        exporter.clear()
+        ask(c, "How long do I have to return a tent?")
+        assert "retriever.load" not in [s.name for s in exporter.get_finished_spans()]
+
+
+def test_production_warms_by_default():
+    assert load_settings({"KESTREL_ENV": "production"}).warm is True
+    assert load_settings({}).warm is False

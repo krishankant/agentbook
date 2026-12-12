@@ -247,6 +247,15 @@ def _serve(args) -> int:
     return 0
 
 
+def _smoke(args: argparse.Namespace) -> int:
+    from kestrel.ops import smoke as smoke_module
+
+    report = smoke_module.smoke(args.url, smoke_module.load_cases(), post=smoke_module.http_post(args.url),
+                                budget_s=args.budget)
+    print("\n".join(report.lines()))
+    return 0 if report.ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kestrel")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -269,13 +278,17 @@ def main(argv: list[str] | None = None) -> int:
     serve = sub.add_parser("serve", help="run the web service (chapter 23)")
     serve.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1)")
     serve.add_argument("--port", type=int, help="port (default: $PORT, else 8080)")
+    smoke = sub.add_parser("smoke", help="ask a deployed revision the five release questions (chapter 28)")
+    smoke.add_argument("url", help="the revision's address, e.g. https://canary---kestrel-....run.app")
+    smoke.add_argument("--budget", type=float, default=30, help="seconds allowed per question (default 30)")
     add_eval_parser(sub)
     add_attack_parser(sub)
     args = parser.parse_args(argv)
 
     try:
         return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval,
-                "attack": run_attack, "guard": run_guard, "serve": _serve, "sessions": _sessions}[args.command](args)
+                "attack": run_attack, "guard": run_guard, "serve": _serve, "sessions": _sessions,
+                "smoke": _smoke}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

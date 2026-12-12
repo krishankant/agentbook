@@ -59,7 +59,7 @@ def chat(c, message, session_id=None):
 def test_healthz(store):
     r = client(store).get("/healthz")
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "version": "dev", "prompt": "system@v4"}
+    assert r.json() == {"ok": True, "version": "dev", "prompt": "system@v4", "model": "fake"}
 
 
 def test_healthz_reports_version(store, monkeypatch):

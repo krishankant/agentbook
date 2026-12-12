@@ -10,6 +10,7 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_call:   # deploy.yml runs these same checks before any release (chapter 28)
 
 jobs:
   test-and-gate:

@@ -14,11 +14,13 @@ printf '%s\n' "$*" >> "$GCLOUD_LOG"
 for a in "$@"; do [ "$a" = "--data-file=-" ] && cat >> "$GCLOUD_STDIN" && printf '\n' >> "$GCLOUD_STDIN"; done
 case "$*" in
   "config get-value project") printf '%s\n' "$STUB_PROJECT"; exit 0 ;;
+  "projects describe "*"projectNumber"*) echo 123456789; exit 0 ;;
 esac
 if [ -n "${STUB_MISSING:-}" ] && printf '%s' "$*" | grep -q -- "$STUB_MISSING"; then exit 1; fi
 case "$*" in
   *"secrets versions describe"*) echo "projects/p/secrets/x/versions/3" ;;
   *"billing projects describe"*) echo "billingAccounts/0000-1111-2222" ;;
+  *"run services describe"*"--format=json"*) cat "$STUB_DESCRIBE_JSON" ;;
   *"run services describe"*) echo "https://kestrel-abc-uc.a.run.app" ;;
   "auth print-access-token") echo "ya29.TOKEN-XYZ" ;;
   *"monitoring policies list"*) [ -n "${STUB_POLICIES:-}" ] && echo "projects/p/alertPolicies/1" ;;
@@ -237,3 +239,99 @@ def test_up_leaves_an_existing_trace_bucket(stub):
     p, _ = run(stub, "up.sh", STUB_TRACE_BUCKET="1")
     assert p.returncode == 0, p.stderr
     assert "-X POST" not in (stub / "curl").read_text() and "already there: _Trace" in p.stdout
+
+
+SERVING = {"status": {"url": "https://kestrel-abc-uc.a.run.app", "traffic": [
+    {"revisionName": "kestrel-00009-new", "percent": 100, "latestRevision": True},
+    {"revisionName": "kestrel-00007-old", "percent": 0, "tag": "stable"},
+    {"revisionName": "kestrel-00005-capdemo", "percent": 0}]}}
+
+
+def describe(stub, data):
+    import json
+
+    path = stub / "describe.json"
+    path.write_text(json.dumps(data))
+    return str(path)
+
+
+def test_rollback_targets_the_revision_tagged_stable(stub):
+    p, calls = run(stub, "release.sh", "rollback", STUB_DESCRIBE_JSON=describe(stub, SERVING))
+    assert p.returncode == 0, p.stderr
+    moves = [c for c in calls if "update-traffic" in c]
+    assert len(moves) == 1 and "--to-revisions=kestrel-00007-old=100" in moves[0]
+
+
+def test_rollback_refuses_without_a_stable_revision(stub):
+    data = {"status": {"traffic": [{"revisionName": "kestrel-00009-new", "percent": 100}]}}
+    p, calls = run(stub, "release.sh", "rollback", STUB_DESCRIBE_JSON=describe(stub, data))
+    assert p.returncode != 0 and "stable" in p.stderr
+    assert not any("update-traffic" in c for c in calls)
+
+
+def test_canary_tags_stable_deploys_without_traffic_smokes_then_shifts(stub):
+    p, calls = run(stub, "release.sh", "canary", "10", KESTREL_SMOKE="true",
+                   STUB_DESCRIBE_JSON=describe(stub, SERVING))
+    assert p.returncode == 0, p.stderr
+    tag = [i for i, c in enumerate(calls) if "--update-tags=stable=kestrel-00009-new" in c]
+    deploy = [i for i, c in enumerate(calls) if c.startswith("run deploy kestrel")]
+    shift = [i for i, c in enumerate(calls) if "--to-tags=canary=10" in c]
+    assert tag and deploy and shift and tag[0] < deploy[0] < shift[0]
+    assert "--no-traffic" in calls[deploy[0]] and "--tag=canary" in calls[deploy[0]]
+    assert "--max-instances=2" in calls[deploy[0]]  # the same guards as up.sh
+    assert "https://canary---kestrel-abc-uc.a.run.app" in p.stdout
+
+
+def test_release_never_shifts_traffic_when_smoke_fails(stub):
+    p, calls = run(stub, "release.sh", "canary", "10", KESTREL_SMOKE="false",
+                   STUB_DESCRIBE_JSON=describe(stub, SERVING))
+    assert p.returncode != 0 and "smoke" in p.stderr.lower()
+    assert any(c.startswith("run deploy kestrel") for c in calls)
+    assert not any("--to-tags" in c or "--to-latest" in c for c in calls)
+
+
+def test_promote_sends_all_traffic_to_latest(stub):
+    p, calls = run(stub, "release.sh", "promote")
+    assert p.returncode == 0, p.stderr
+    assert any("update-traffic" in c and "--to-latest" in c for c in calls)
+
+
+def test_canary_percent_must_be_1_to_50(stub):
+    for bad in ("0", "51", "ten"):
+        p, calls = run(stub, "release.sh", "canary", bad, KESTREL_SMOKE="true")
+        assert p.returncode != 0 and _changes(calls) == []
+
+
+def test_wif_condition_pins_repo_and_branch(stub):
+    p, calls = run(stub, "wif.sh", STUB_MISSING="describe")
+    assert p.returncode == 0, p.stderr
+    provider, = [c for c in calls if "workload-identity-pools providers create-oidc" in c]
+    assert "assertion.repository=='krishankant/agentbook'" in provider
+    assert "assertion.ref=='refs/heads/main'" in provider
+    assert "--issuer-uri=https://token.actions.githubusercontent.com" in provider
+    binding, = [c for c in calls if "iam.workloadIdentityUser" in c]
+    assert "attribute.repository/krishankant/agentbook" in binding  # only this repository may act as it
+    assert not any("keys create" in c for c in calls)  # no key file, ever
+
+
+def test_wif_repo_can_be_changed_for_a_fork(stub):
+    p, calls = run(stub, "wif.sh", STUB_MISSING="describe", KESTREL_GITHUB_REPO="someone/agentbook")
+    provider, = [c for c in calls if "providers create-oidc" in c]
+    assert "assertion.repository=='someone/agentbook'" in provider
+
+
+def test_deploy_workflow_is_gated_and_keyless():
+    import yaml
+
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "deploy.yml").read_text())
+    on = wf.get("on") or wf.get(True)  # YAML reads a bare `on:` key as True
+    assert "workflow_dispatch" in on and on["push"]["branches"] == ["main"]
+    release = wf["jobs"]["release"]
+    assert release["needs"] == "ci" and "vars.DEPLOY_ENABLED == 'true'" in release["if"]
+    assert release["permissions"] == {"contents": "read", "id-token": "write"}
+    steps = {s.get("uses", "").split("@")[0]: s for s in release["steps"]}
+    auth = steps["google-github-actions/auth"]["with"]
+    assert set(auth) == {"workload_identity_provider", "service_account"}  # no credentials_json: no key
+    assert any("deploy/release.sh canary 10" in s.get("run", "") for s in release["steps"])
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
+    assert "workflow_call" in (ci.get("on") or ci.get(True))  # so deploy.yml can require it
