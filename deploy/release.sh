@@ -1,7 +1,7 @@
 #!/bin/bash
 # Release a new version of Kestrel in small, reversible steps (chapter 28).
 #   bash deploy/release.sh canary 10   # deploy with no traffic, smoke-test it, then give it 10%
-#   bash deploy/release.sh promote     # give the new revision all the traffic
+#   bash deploy/release.sh promote     # give the canary (by name) all the traffic
 #   bash deploy/release.sh rollback    # give all the traffic back to the revision tagged "stable"
 # Needs KESTREL_GCP_PROJECT, and for canary the same settings as deploy/up.sh (model and prices).
 . "$(dirname "$0")/lib.sh"
@@ -20,6 +20,9 @@ what, status = sys.argv[1], json.load(sys.stdin).get("status", {})
 traffic = status.get("traffic", [])
 if what == "url":
     print(status.get("url", ""))
+elif what == "canary":    # the revision tagged "canary", and its share of traffic now
+    c = next((t for t in traffic if t.get("tag") == "canary" and t.get("revisionName")), None)
+    print(c["revisionName"], c.get("percent", 0)) if c else print("")
 elif what == "serving":   # the revision with the largest share of traffic now
     live = [t for t in traffic if t.get("percent", 0) > 0 and t.get("revisionName")]
     print(max(live, key=lambda t: t["percent"])["revisionName"] if live else "")
@@ -61,7 +64,14 @@ case "${1:-}" in
     ;;
   promote)
     require_project
-    run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" --to-latest --quiet
+    # By name, never "latest": --to-latest means the newest *ready* revision, which may not be
+    # the canary that passed its smoke test (final review).
+    read -r canary canary_pct <<< "$(from_service canary)"
+    [ -n "${canary:-}" ] || die "no revision is tagged canary; release one with: release.sh canary 10"
+    [ "${canary_pct:-0}" -gt 0 ] || die "$canary has no traffic: its smoke test failed, or step 4 never ran"
+    run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --to-revisions="$canary=100" --quiet
+    echo "All traffic is on $canary."
     ;;
   rollback)
     require_project
