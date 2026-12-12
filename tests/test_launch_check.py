@@ -83,3 +83,17 @@ def test_cli_offline_exits_1_on_failure(tmp_path, capsys):
     (broken / "budgets.json").write_text("[]")
     assert main(["launch-check", "--offline", str(broken)]) == 1
     assert "FAIL budget" in capsys.readouterr().out
+
+
+def test_gates_run_with_the_same_settings_as_ci():
+    from kestrel.ops.launch_check import GATE_ENV
+
+    ci = (Path(__file__).parent.parent / ".github" / "workflows" / "ci.yml").read_text()
+    job_env = {}
+    for line in ci.split("    env:\n", 1)[1].splitlines():
+        if not line.startswith("      ") or line.startswith("      -"):
+            break
+        key, value = line.strip().split(":", 1)
+        job_env[key] = value.split("#")[0].strip()
+    job_env.pop("FASTEMBED_CACHE_PATH")  # a CI cache folder, not a setting
+    assert GATE_ENV == job_env  # replay needs the provider and model the recordings were made with

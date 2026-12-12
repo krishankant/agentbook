@@ -21,6 +21,10 @@ SECRETS = ("OPENAI_API_KEY", "KESTREL_SESSION_SECRET")
 SECRET_LOOKING = re.compile(r"KEY|SECRET|TOKEN|PASSWORD", re.I)
 TEARDOWN = ("run services delete kestrel", "secrets delete", "service-accounts delete",
             "artifacts packages delete", "logging metrics delete", "monitoring policies delete")
+# CI's job settings (.github/workflows/ci.yml): replay needs the provider and model the recordings were
+# made with. Without them the gates ran the fake model and failed (the first live launch-check).
+GATE_ENV = {"KESTREL_PROVIDER": "ollama", "KESTREL_MODEL": "qwen3.5:4b", "KESTREL_EMBEDDER": "fastembed",
+            "KESTREL_RETRIEVER": "rerank", "KESTREL_EVAL_CACHE": "replay"}
 GATES = {  # the same commands as CI (chapters 14 and 22): run, then gate
     "eval gate": [["kestrel", "eval", "run", "--name", "launch", "--split", "dev"],
                   ["kestrel", "eval", "gate", "--run", "launch"]],
@@ -146,9 +150,13 @@ def gather_live(project: str, region: str = "us-central1") -> Facts:
     down = subprocess.run(["bash", "deploy/down.sh", "--dry-run", "--yes"], capture_output=True, text=True, env=env)
     gates = {}
     for name, steps in GATES.items():
-        step_env = {**os.environ, "KESTREL_EXTRA_DOCS": "evals/attack-docs"} if "attack" in name else None
+        step_env = {**os.environ, **GATE_ENV}
+        if "attack" in name:
+            step_env["KESTREL_EXTRA_DOCS"] = "evals/attack-docs"
         gates[name] = all(subprocess.run(["uv", "run", *cmd], capture_output=True, env=step_env).returncode == 0
                           for cmd in steps)
+    for run in Path("evals/runs").glob("*launch*.jsonl"):  # the gates' own runs: scratch, not history
+        run.unlink()
     from kestrel.ops import smoke as smoke_module
 
     url = service["status"]["url"]
