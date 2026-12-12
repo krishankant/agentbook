@@ -152,7 +152,8 @@ def test_up_dry_run_on_a_fresh_project_changes_nothing(stub):
 
 def test_down_dry_run_shows_role_removals(stub):
     p, _ = run(stub, "down.sh", "--dry-run", "--yes")
-    assert p.stdout.count("remove-iam-policy-binding") == 3
+    runtime = [l for l in p.stdout.splitlines() if "remove-iam-policy-binding" in l and "kestrel-run@" in l]
+    assert len(runtime) == 3  # the runtime account's three roles (the deployer's five are their own test)
 
 
 def test_up_accepts_a_key_without_a_final_newline(stub):
@@ -416,3 +417,24 @@ def test_down_deletes_alert_policies_before_the_metrics_they_use(stub):
     policy = min(i for i, l in enumerate(planned) if "monitoring policies delete" in l)
     metric = min(i for i, l in enumerate(planned) if "logging metrics delete" in l)
     assert policy < metric
+
+
+def test_down_deletes_the_keyless_deploy_identity(stub):
+    # Final review: wif.sh's deployer (run.admin, cloudbuild editor…) and the pool trusting the repo were left.
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes")
+    planned = "\n".join(l for l in p.stdout.splitlines() if l.startswith("+ gcloud"))
+    deployer = "kestrel-deployer@kestrel-demo.iam.gserviceaccount.com"
+    for role in ("roles/run.admin", "roles/cloudbuild.builds.editor", "roles/secretmanager.viewer"):
+        assert f"remove-iam-policy-binding kestrel-demo --member=serviceAccount:{deployer} --role={role}" in planned
+    assert f"iam service-accounts delete {deployer}" in planned
+    assert "workload-identity-pools providers delete github --workload-identity-pool=kestrel-github" in planned
+    assert "workload-identity-pools delete kestrel-github" in planned
+    # the provider before its pool
+    assert planned.index("providers delete github") < planned.index("workload-identity-pools delete kestrel-github")
+
+
+def test_down_says_the_deploy_identity_is_gone_when_wif_was_never_run(stub):
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes", STUB_MISSING="kestrel-github\\|kestrel-deployer")
+    assert "workload-identity-pools delete" not in p.stdout
+    assert "already gone: workload identity pool kestrel-github" in p.stdout
+    assert "already gone: service account kestrel-deployer" in p.stdout

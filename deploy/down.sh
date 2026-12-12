@@ -38,6 +38,23 @@ if exists gcloud iam service-accounts describe "$RUN_SA" --project="$PROJECT"; t
   run gcloud iam service-accounts delete "$RUN_SA" --project="$PROJECT" --quiet
 else gone "service account $RUN_SA"; fi
 
+# Chapter 28's keyless deploy identity (deploy/wif.sh), if it was ever created: the deployer can change
+# the service, so it must not outlive it (final review).
+DEPLOYER="kestrel-deployer@$PROJECT.iam.gserviceaccount.com"
+if exists gcloud iam service-accounts describe "$DEPLOYER" --project="$PROJECT"; then
+  for role in roles/run.admin roles/run.sourceDeveloper roles/cloudbuild.builds.editor \
+      roles/serviceusage.serviceUsageConsumer roles/secretmanager.viewer; do
+    run gcloud projects remove-iam-policy-binding "$PROJECT" --member="serviceAccount:$DEPLOYER" --role="$role" \
+      --condition=None --quiet --format=none || true
+  done
+  run gcloud iam service-accounts delete "$DEPLOYER" --project="$PROJECT" --quiet
+else gone "service account $DEPLOYER"; fi
+if exists gcloud iam workload-identity-pools describe kestrel-github --location=global --project="$PROJECT"; then
+  run gcloud iam workload-identity-pools providers delete github --workload-identity-pool=kestrel-github \
+    --location=global --project="$PROJECT" --quiet
+  run gcloud iam workload-identity-pools delete kestrel-github --location=global --project="$PROJECT" --quiet
+else gone "workload identity pool kestrel-github"; fi
+
 # The images Cloud Build made for this service (the repository is shared with other source deploys)
 if exists gcloud artifacts packages describe "$SERVICE" --repository=cloud-run-source-deploy --location="$REGION" --project="$PROJECT"; then
   run gcloud artifacts packages delete "$SERVICE" --repository=cloud-run-source-deploy --location="$REGION" \

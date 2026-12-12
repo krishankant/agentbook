@@ -198,7 +198,7 @@ sequenceDiagram
 assertion.repository=='krishankant/agentbook' && assertion.ref=='refs/heads/main'
 ```
 
-A fork, another repository, or a branch other than `main` gets nothing. The deployer gets only what a deploy from source and a traffic change need. It may start Kestrel as `kestrel-run`, and act as nothing else. The tests check the condition, and that no key is ever created. Setting it up for real is an outward-facing change to the project and to the GitHub repository, so it waits for the shop's owner to decide. For this book, the answer was: not yet.
+A fork, another repository, or a branch other than `main` gets nothing. The deployer gets only what a deploy from source and a traffic change need. It may start Kestrel as `kestrel-run`, and act as nothing else. The tests check the condition, and that no key is ever created. Setting it up for real is an outward-facing change to the project and to the GitHub repository, so it waits for the shop's owner to decide. For this book, the answer was: not yet. If you do run it, `deploy/down.sh` deletes the deployer, its roles, the provider and the pool along with everything else. (That came from the book's final review: at the tag `ch28`, `down.sh` left them behind.)
 
 ## 8. Walk-through: the release that stopped citing
 

@@ -21,6 +21,9 @@ SECRETS = ("OPENAI_API_KEY", "KESTREL_SESSION_SECRET")
 SECRET_LOOKING = re.compile(r"KEY|SECRET|TOKEN|PASSWORD", re.I)
 TEARDOWN = ("run services delete kestrel", "secrets delete", "service-accounts delete",
             "artifacts packages delete", "logging metrics delete", "monitoring policies delete")
+# Chapter 28's keyless deploy identity exists only if wif.sh ran: deleted, or reported already gone.
+TEARDOWN_IF_CREATED = (("workload-identity-pools delete kestrel-github", "already gone: workload identity pool kestrel-github"),
+                       ("service-accounts delete kestrel-deployer", "already gone: service account kestrel-deployer"))
 # CI's job settings (.github/workflows/ci.yml): replay needs the provider and model the recordings were
 # made with. Without them the gates ran the fake model and failed (the first live launch-check).
 GATE_ENV = {"KESTREL_PROVIDER": "ollama", "KESTREL_MODEL": "qwen3.5:4b", "KESTREL_EMBEDDER": "fastembed",
@@ -127,7 +130,8 @@ def launch_check(facts: Facts) -> list[Check]:
         ([f"traffic on {', '.join(gameday_traffic)}"] if gameday_traffic else [])
     add("no fault left behind", not left, "; ".join(left) or "no game day revision in the way", 29)
 
-    missing_teardown = [t for t in TEARDOWN if t not in facts.down_plan]
+    missing_teardown = [t for t in TEARDOWN if t not in facts.down_plan] + \
+        [deleted for deleted, gone in TEARDOWN_IF_CREATED if deleted not in facts.down_plan and gone not in facts.down_plan]
     add("teardown", not missing_teardown,
         f"down.sh would not run: {', '.join(missing_teardown)}" if missing_teardown else "down.sh --dry-run lists every resource",
         25)
