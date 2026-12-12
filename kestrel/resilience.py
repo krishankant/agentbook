@@ -18,6 +18,9 @@ from kestrel.models.base import ChatModel, TransientModelError
 from kestrel.types import Message, ModelResponse, ToolSpec
 
 
+MIN_ATTEMPT_SECONDS = 1.0  # never start a call with less time than this left
+
+
 class RetryingModel:
     def __init__(self, inner: ChatModel, attempts: int = 3, base: float = 0.5, cap: float = 8.0,
                  deadline: float = 45.0, sleep: Callable[[float], None] = time.sleep,
@@ -40,6 +43,10 @@ class RetryingModel:
         if self._started is None:
             self._started = self._clock()
         for attempt in range(self.attempts):
+            if hasattr(self.inner, "call_timeout"):
+                # The deadline bounds each attempt too, not just the sleeps between them (final review):
+                # an adapter's own timeout (120 s) would outlast Cloud Run's 60.
+                self.inner.call_timeout = max(MIN_ATTEMPT_SECONDS, self.deadline - (self._clock() - self._started))
             try:
                 return self.inner.complete(system, messages, tools)
             except TransientModelError:
@@ -47,7 +54,7 @@ class RetryingModel:
                 # that failed together don't all retry at the same moment.
                 wait = min(self.cap, self.base * 2 ** attempt) * self._rand()
                 last_try = attempt == self.attempts - 1
-                if last_try or self._clock() + wait - self._started > self.deadline:
+                if last_try or self._clock() + wait - self._started > self.deadline - MIN_ATTEMPT_SECONDS:
                     raise
                 self._sleep(wait)
         raise AssertionError("unreachable")

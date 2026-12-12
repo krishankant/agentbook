@@ -145,3 +145,38 @@ def test_anthropic_timeout_is_transient_not_unreachable():
         with pytest.raises(TransientModelError) as info:
             model.complete("s", [Message(role="user", text="hi")], [])
         assert not isinstance(info.value, ModelUnavailable)
+
+
+def test_adapters_pass_the_retry_deadline_as_a_per_call_timeout():
+    # Final review: RetryingModel sets call_timeout to the time left; the SDK call must honour it.
+    from kestrel.models.anthropic import AnthropicModel
+    from kestrel.models.openai_compat import OpenAICompatModel
+
+    for model, target in ((OpenAICompatModel("m", api_key="k"), "chat.completions"),
+                          (AnthropicModel("m", api_key="k"), "messages")):
+        seen = {}
+
+        def capture(**kwargs):
+            seen.update(kwargs)
+            raise RuntimeError("stop here")
+
+        holder = model._client.chat.completions if target == "chat.completions" else model._client.messages
+        holder.create = capture
+        assert model.call_timeout is None  # nothing set: the adapter's own timeout applies
+        model.call_timeout = 12.5
+        try:
+            model.complete("s", [Message(role="user", text="hi")], [])
+        except RuntimeError:
+            pass
+        assert seen["timeout"] == 12.5, target
+
+
+def test_a_blank_openai_base_url_means_the_default(monkeypatch):
+    # Final review: deploy/env.example lists OPENAI_BASE_URL= empty; with `docker run --env-file`, the SDK
+    # took "" as the address and every chat failed.
+    from kestrel.models.openai_compat import OpenAICompatModel
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "")
+    assert str(OpenAICompatModel("m", api_key="k")._client.base_url).startswith("https://api.openai.com/")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://llm.shop.example/v1")
+    assert str(OpenAICompatModel("m", api_key="k")._client.base_url).startswith("https://llm.shop.example/v1")
