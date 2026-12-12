@@ -1,11 +1,12 @@
 # Kestrel runbook
 
-What to do when an alert fires. Written before the first game day (chapter 29), then corrected by it.
-Set these first, in every terminal you use:
+What to do when an alert fires. Written before the first game day (chapter 29), then corrected by it:
+the corrections are marked *(game day)*. Set these first, in every terminal you use:
 
 ```text
 export KESTREL_GCP_PROJECT=YOUR-PROJECT
-P="--project $KESTREL_GCP_PROJECT --region us-central1"
+P="--project $KESTREL_GCP_PROJECT"   # gcloud logging refuses --region (game day)
+R="--region us-central1"
 ```
 
 ## 1. Detect: which alert?
@@ -18,23 +19,29 @@ P="--project $KESTREL_GCP_PROJECT --region us-central1"
 
 Say in the team channel that you're on it, with the time. One person leads; everyone else helps them.
 
+The alert opens about 4 minutes after the failures start (game day: threshold crossed 06:00:00, alert
+open 06:03:51), and it **closes by itself** once 5 minutes pass with fewer failures, for example because
+the failing traffic stopped. A closed alert is not a fix. Always finish step 4. *(game day)*
+
 ## 2. Triage: what changed, and where?
 
-**Which revisions have traffic?**
-
-```text
-gcloud run services describe kestrel $P --format='value(status.traffic)'
-```
-
-If a revision released in the last hour has traffic, suspect it first: go to 3.
-
-**What do the failing chats say?** The last ten chat lines that didn't finish, with their revision:
+**First, which revision is failing?** The last ten chats that didn't finish. This answers the most
+important question, so it comes first *(game day)*:
 
 ```text
 gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="kestrel"
   AND jsonPayload.event="chat" AND jsonPayload.stopped!="done"' $P --freshness=30m --limit 10 \
-  --format='table(timestamp,resource.labels.revision_name,jsonPayload.stopped,jsonPayload.latency_ms)'
+  --format='table(timestamp.date("%H:%M:%S"),resource.labels.revision_name,jsonPayload.stopped,trace.basename())'
 ```
+
+**Then, does that revision serve customers?**
+
+```text
+gcloud run services describe kestrel $P $R --format='yaml(status.traffic)'
+```
+
+A revision with no `percent` (0%) is reached only at its tag's address: a canary before its traffic, or a
+game day. Customers aren't affected. *(game day)*
 
 - `model_error`: the model provider failed after retries. Check the provider's status page.
 - `max_steps`, `token_budget`, `time_limit`: the agent went round in circles. Suspect a prompt or tool change.
@@ -45,11 +52,14 @@ that is red, or much longer than the warm trace in chapter 27, is where to look.
 
 ## 3. Mitigate: roll back first, understand later
 
-If the failing chats come from a revision newer than the one tagged `stable`:
+| The failing revision… | Do this |
+|---|---|
+| serves customers, and is newer than `stable` | `bash deploy/release.sh rollback` |
+| has 0% (a tag only) | remove its tag: `release.sh gameday-end`, or `gcloud run services update-traffic kestrel $R --remove-tags=canary` |
+| is `stable` itself, or every revision fails | not a release problem: see below |
 
-```text
-bash deploy/release.sh rollback
-```
+Never roll back just because a newer revision exists. `rollback` moves *all* traffic to `stable`, which may
+be older than the healthy revision serving now. The first game day nearly did exactly that. *(game day)*
 
 Don't wait to understand the cause. Rolling back takes seconds, and it can be undone.
 
@@ -62,8 +72,9 @@ model (`KESTREL_FALLBACK_MODEL`, chapter 26) with a normal release, or wait and 
 uv run kestrel smoke https://kestrel-....run.app
 ```
 
-Five passes, then watch the `kestrel-not-done` chart for ten minutes. The alert closes by itself once the
-count stays under the threshold.
+Five passes on the customers' address, then rerun step 2's log query ten minutes later: no new lines from a
+revision with traffic. Don't rely on the alert closing: it closes when failures stop arriving, not when
+the cause is fixed. *(game day)*
 
 ## 5. Spending
 

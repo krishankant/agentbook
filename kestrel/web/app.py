@@ -136,6 +136,7 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
         if settings.warm:
             with tracer.start_as_current_span("warm"):
                 shared_retriever().search("returns policy", k=1)
+                model_factory()  # chapter 29: imports the provider's library, which the first chat paid for
         yield
 
     app = FastAPI(title="Kestrel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -328,8 +329,9 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
 
             hooks = Hooks()
             hooks.before_tool.append(pending.hook(owner, customer, session_id, emit))
-            agent = build_agent(model_factory(), store, session_id, hooks=hooks, settings=settings,
-                                customer=customer, retriever=shared_retriever(), on_step=on_step)
+            with tracer.start_as_current_span("agent.build"):  # chapter 29: 1.9 s on a fresh instance
+                agent = build_agent(model_factory(), store, session_id, hooks=hooks, settings=settings,
+                                    customer=customer, retriever=shared_retriever(), on_step=on_step)
             agent.max_seconds = REQUEST_SECONDS
             agent.clock = clock
             agent.tracer = tracer

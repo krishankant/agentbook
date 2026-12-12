@@ -142,3 +142,23 @@ def test_warm_start_runs_one_search_before_serving(tmp_path):
 def test_production_warms_by_default():
     assert load_settings({"KESTREL_ENV": "production"}).warm is True
     assert load_settings({}).warm is False
+
+
+def test_building_the_agent_is_a_span(traced):
+    c, exporter, _ = traced
+    ask(c, "How long do I have to return a tent?")
+    names = [s.name for s in exporter.get_finished_spans()]
+    assert "agent.build" in names  # chapter 29: the first chat's missing 1.9 s was here
+
+
+def test_warm_start_also_builds_the_model_once(tmp_path):
+    built = []
+
+    def factory():
+        built.append(1)
+        return FakeModel()
+
+    settings = load_settings({"KESTREL_DEV": "1", "KESTREL_WARM": "1"})
+    app = create_app(settings, model_factory=factory, store=SQLiteStore(tmp_path / "k.db"))
+    with TestClient(app, base_url="https://testserver"):
+        assert built  # the provider's library is imported before the first customer
