@@ -91,7 +91,7 @@ JSON
 policy kestrel-not-done <<JSON
 {"displayName": "kestrel-not-done", "userLabels": {"app": "kestrel"}, "combiner": "OR",
  "notificationChannels": $CHANNELS,
- "documentation": {"mimeType": "text/markdown", "content": "More than 3 chats in 5 minutes ended without an answer (model errors, step limits, budget). Follow docs/runbook.md: find a trace, check which revision, roll back if it is new."},
+ "documentation": {"mimeType": "text/markdown", "content": "More than 3 chats in 5 minutes ended without an answer (model errors, step limits, budget). Follow docs/runbook.md: find which revision fails, then roll back only if that revision serves customers (a revision with 0% traffic needs its tag removed, not a rollback)."},
  "conditions": [{"displayName": "chats not finished",
    "conditionThreshold": {
      "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kestrel-not-done\"",

@@ -40,3 +40,12 @@ def test_listen_address_is_not_a_link():
     from tools.check_links import extract_links
 
     assert extract_links("INFO: Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)") == []
+
+
+def test_the_books_own_torn_down_service_is_not_checked():
+    # Chapter 30 tears the service down; its address stays in the recorded outputs as evidence.
+    from tools.check_links import extract_links
+
+    text = ("smoke: 5/5 passed at https://kestrel-7dbmlmlfha-uc.a.run.app and https://canary---kestrel-7dbmlmlfha-uc.a.run.app "
+            "see https://cloud.google.com/run/docs and https://someone-else-xyz-uc.a.run.app")
+    assert extract_links(text) == ["https://cloud.google.com/run/docs", "https://someone-else-xyz-uc.a.run.app"]

@@ -5,3 +5,6 @@ __pycache__/
 .superpowers/
 .pytest_cache/
 evals/runs/ci.jsonl
+
+# Chapter 29: production review samples hold real customers' words: never commit them
+evals/prod-review/
