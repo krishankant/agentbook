@@ -271,6 +271,22 @@ def _prod(args: argparse.Namespace) -> int:
     return 0
 
 
+def _launch_check(args: argparse.Namespace) -> int:
+    """Chapter 30: every promise the book made about production, checked against the real thing."""
+    from kestrel.ops import launch_check as lc
+
+    if not args.offline and not args.project:
+        print("kestrel: give --project PROJECT (live) or --offline DIR", file=sys.stderr)
+        return 2
+    facts = lc.gather_offline(Path(args.offline)) if args.offline else lc.gather_live(args.project)
+    checks = lc.launch_check(facts)
+    for c in checks:
+        print(f"{'PASS' if c.ok else 'FAIL'} {c.name}: {c.detail} (ch. {c.chapter})")
+    failed = sum(not c.ok for c in checks)
+    print(f"launch-check: {len(checks) - failed}/{len(checks)} pass" + ("" if not failed else ". Not ready."))
+    return 1 if failed else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kestrel")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -301,6 +317,9 @@ def main(argv: list[str] | None = None) -> int:
     sample = prod_sub.add_parser("sample", help="export rated-down and guard-flagged answers for review")
     sample.add_argument("--since", default="1d", help="how far back, e.g. 12h or 7d (default 1d)")
     sample.add_argument("--n", type=int, default=20, help="at most this many answers (default 20)")
+    launch = sub.add_parser("launch-check", help="check the live service against the book's promises (chapter 30)")
+    launch.add_argument("--project", help="the Google Cloud project to check")
+    launch.add_argument("--offline", metavar="DIR", help="read the facts from files instead (tests, dry runs)")
     add_eval_parser(sub)
     add_attack_parser(sub)
     args = parser.parse_args(argv)
@@ -308,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval,
                 "attack": run_attack, "guard": run_guard, "serve": _serve, "sessions": _sessions,
-                "smoke": _smoke, "prod": _prod}[args.command](args)
+                "smoke": _smoke, "prod": _prod, "launch-check": _launch_check}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

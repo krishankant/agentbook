@@ -1,0 +1,104 @@
+{
+ "metadata": {
+  "name": "kestrel",
+  "annotations": {
+   "run.googleapis.com/maxScale": "20"
+  }
+ },
+ "spec": {
+  "template": {
+   "metadata": {
+    "name": "kestrel-v-abc1234-101500",
+    "annotations": {
+     "autoscaling.knative.dev/maxScale": "2"
+    }
+   },
+   "spec": {
+    "serviceAccountName": "kestrel-run@kestrel-demo.iam.gserviceaccount.com",
+    "containers": [
+     {
+      "env": [
+       {
+        "name": "KESTREL_ENV",
+        "value": "production"
+       },
+       {
+        "name": "KESTREL_PROVIDER",
+        "value": "openai"
+       },
+       {
+        "name": "KESTREL_MODEL",
+        "value": "gpt-4o-mini"
+       },
+       {
+        "name": "KESTREL_STORE",
+        "value": "firestore"
+       },
+       {
+        "name": "KESTREL_EMBEDDER",
+        "value": "fastembed"
+       },
+       {
+        "name": "KESTREL_RETRIEVER",
+        "value": "rerank"
+       },
+       {
+        "name": "KESTREL_VERSION",
+        "value": "abc1234"
+       },
+       {
+        "name": "KESTREL_PRICE_IN",
+        "value": "0.15"
+       },
+       {
+        "name": "KESTREL_PRICE_OUT",
+        "value": "0.60"
+       },
+       {
+        "name": "KESTREL_DAILY_CAP_USD",
+        "value": "2"
+       },
+       {
+        "name": "KESTREL_TRACE",
+        "value": "gcp"
+       },
+       {
+        "name": "KESTREL_GCP_PROJECT",
+        "value": "kestrel-demo"
+       },
+       {
+        "name": "OPENAI_API_KEY",
+        "valueFrom": {
+         "secretKeyRef": {
+          "name": "kestrel-openai-key",
+          "key": "1"
+         }
+        }
+       },
+       {
+        "name": "KESTREL_SESSION_SECRET",
+        "valueFrom": {
+         "secretKeyRef": {
+          "name": "kestrel-session-secret",
+          "key": "1"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "status": {
+  "url": "https://kestrel-abc-uc.a.run.app",
+  "latestCreatedRevisionName": "kestrel-v-abc1234-101500",
+  "traffic": [
+   {
+    "revisionName": "kestrel-v-abc1234-101500",
+    "percent": 100,
+    "latestRevision": true
+   }
+  ]
+ }
+}

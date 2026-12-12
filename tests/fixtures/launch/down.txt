@@ -1,0 +1,8 @@
+DRY RUN: nothing will be deleted. Project: kestrel-demo, region: us-central1
++ gcloud run services delete kestrel --region=us-central1 --project=kestrel-demo --quiet
++ gcloud secrets delete kestrel-openai-key --project=kestrel-demo --quiet
++ gcloud secrets delete kestrel-session-secret --project=kestrel-demo --quiet
++ gcloud iam service-accounts delete kestrel-run@kestrel-demo.iam.gserviceaccount.com --project=kestrel-demo --quiet
++ gcloud artifacts packages delete kestrel --repository=cloud-run-source-deploy --location=us-central1 --project=kestrel-demo --quiet
++ gcloud logging metrics delete kestrel-not-done --project=kestrel-demo --quiet
++ gcloud monitoring policies delete projects/kestrel-demo/alertPolicies/1 --project=kestrel-demo --quiet
