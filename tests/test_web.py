@@ -362,3 +362,12 @@ def test_spend_shared_across_two_app_instances(store):
     got = events(chat(two, "Do you sell a winter sleeping bag?"))
     assert got[-1] == {"type": "done", "stopped": "budget"}
     assert any(e["type"] == "error" and "today" in e["text"] for e in got)
+
+
+def test_sign_in_endpoints_are_rate_limited_by_address(store):
+    # Final review: unlimited /auth/start and /auth/verify let one address guess codes as fast as it liked.
+    c = limited_client(store, KESTREL_RATE_PER_MIN="6", KESTREL_RATE_BURST="2")
+    start = [c.post("/auth/start", json={"email": "ana.ruiz@mail.example"}).status_code for _ in range(2)]
+    verify = c.post("/auth/verify", json={"email": "ana.ruiz@mail.example", "code": "000000"})
+    assert start == [200, 200] and verify.status_code == 429 and "Retry-After" in verify.headers
+    assert chat(c, "Do you sell a winter sleeping bag?").status_code == 200  # chat has its own budget

@@ -237,3 +237,13 @@ def test_up_leaves_an_existing_trace_bucket(stub):
     p, _ = run(stub, "up.sh", STUB_TRACE_BUCKET="1")
     assert p.returncode == 0, p.stderr
     assert "-X POST" not in (stub / "curl").read_text() and "already there: _Trace" in p.stdout
+
+
+def test_down_deletes_alert_policies_before_the_metrics_they_use(stub):
+    # The real teardown failed: "Cannot delete metric kestrel-not-done. That metric is still used in an
+    # alerting policy." Policies (and their channel) go first.
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes", STUB_POLICIES="1")
+    planned = [l for l in p.stdout.splitlines() if l.startswith("+ gcloud")]
+    policy = min(i for i, l in enumerate(planned) if "monitoring policies delete" in l)
+    metric = min(i for i, l in enumerate(planned) if "logging metrics delete" in l)
+    assert policy < metric

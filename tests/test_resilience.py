@@ -139,3 +139,37 @@ def test_tools_never_retried():
 
 def test_name_is_the_inner_models():
     assert RetryingModel(Flaky([])).name == "flaky"
+
+
+class SlowTimingOut:
+    """Each call runs until its timeout, then times out: the slow provider the final review described."""
+
+    name = "slow"
+
+    def __init__(self, t, adapter_timeout=120.0):
+        self.t, self.adapter_timeout, self.call_timeout, self.timeouts = t, adapter_timeout, None, []
+
+    def complete(self, system, messages, tools):
+        timeout = self.call_timeout or self.adapter_timeout
+        self.timeouts.append(timeout)
+        self.t.now += timeout
+        raise TransientModelError("timed out")
+
+
+def test_each_attempt_is_bounded_by_the_time_left():
+    # Final review: the deadline only governed sleeps; one attempt could run 120 s (Cloud Run kills at 60).
+    t = FakeTime()
+    inner = SlowTimingOut(t)
+    with pytest.raises(TransientModelError):
+        _retrying(inner, t, attempts=5, deadline=45.0).complete("s", [], [])
+    assert t.now <= 45.0 and inner.timeouts[0] == 45.0
+
+
+def test_no_attempt_starts_with_under_a_second_left():
+    t = FakeTime()
+    inner = Flaky([TransientModelError("x")] * 10)
+    inner.call_timeout = None
+    model = _retrying(inner, t, attempts=10, base=4.0, cap=60.0, deadline=4.5)
+    with pytest.raises(TransientModelError):
+        model.complete("s", [], [])
+    assert inner.calls == 1  # after sleeping 4 s, 0.5 s is too little to start another call

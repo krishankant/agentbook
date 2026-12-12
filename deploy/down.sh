@@ -45,11 +45,7 @@ if exists gcloud artifacts packages describe "$SERVICE" --repository=cloud-run-s
 else gone "images of $SERVICE"; fi
 
 # Chapter 27's signals and alerts (deploy/alerts.sh)
-for metric in kestrel-not-done kestrel-guard-actions kestrel-spend-warning kestrel-cost; do
-  if exists gcloud logging metrics describe "$metric" --project="$PROJECT"; then
-    run gcloud logging metrics delete "$metric" --project="$PROJECT" --quiet
-  else gone "log metric $metric"; fi
-done
+# The alerts first: Google won't delete a metric an alert still uses (the first real teardown, chapter 30).
 for policy in $(gcloud monitoring policies list --filter='userLabels.app="kestrel"' --format='value(name)' \
     --project="$PROJECT" 2>/dev/null || true); do
   run gcloud monitoring policies delete "$policy" --project="$PROJECT" --quiet
@@ -57,6 +53,11 @@ done
 for channel in $(gcloud beta monitoring channels list --filter='displayName="kestrel-email"' --format='value(name)' \
     --project="$PROJECT" 2>/dev/null || true); do
   run gcloud beta monitoring channels delete "$channel" --project="$PROJECT" --quiet
+done
+for metric in kestrel-not-done kestrel-guard-actions kestrel-spend-warning kestrel-cost; do
+  if exists gcloud logging metrics describe "$metric" --project="$PROJECT"; then
+    run gcloud logging metrics delete "$metric" --project="$PROJECT" --quiet
+  else gone "log metric $metric"; fi
 done
 
 if [ "$DELETE_DATA" = 1 ]; then
