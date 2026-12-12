@@ -2,7 +2,7 @@
 
 **From API call to production: building an AI agent.** One book, one app. You start from a single call to a language model and build a support agent for a made-up outdoor-gear shop, Kestrel Outfitters: with tools, memory and retrieval, then evaluated, attacked and hardened.
 
-**Status:** Parts 0–IV (chapters 0–22) and chapters 23–27 are published, with code at tags `ch00`–`ch27`. The rest of Part V (chapters 28–30: safe releases, incidents, launch) is being written.
+**Status:** Parts 0–IV (chapters 0–22) and chapters 23–28 are published, with code at tags `ch00`–`ch28`. The rest of Part V (chapters 29–30: incidents and launch) is being written.
 
 The book is for someone who has called an LLM API and now has to ship an agent to real users. Every chapter explains the idea in general terms first, shows it in a real, publicly reported incident with a link to the source, and then builds it into the app with the exact commands and their real output.
 
@@ -40,6 +40,7 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [25 · Deploying to Cloud Run](book/part5/ch25-deploy-cloud-run.md) | `ch25` | Firestore store; transactions close the cross-server races; `deploy/up.sh`, `budget.sh`, `down.sh` with a project guard and dry run; max 2 instances; the first real deploy and its three failures |
 | | [26 · Rate limits, a model gateway, and cost](book/part5/ch26-rate-limits-cost.md) | `ch26` | token bucket per customer or address (last `X-Forwarded-For` hop); a gateway prices each call and stops at a shared daily cap; cost per question measured; checked live |
 | | [27 · Observability](book/part5/ch27-observability.md) | `ch27` | OpenTelemetry spans with GenAI names; one JSON log line per question, tied to its trace; no customer text in either (tested); log metrics and two alerts; Cloud Run's missing `_Trace` bucket |
+| | [28 · Versioning and safe releases](book/part5/ch28-safe-releases.md) | `ch28` | `release.sh` canary, promote, rollback to a `stable` tag; a five-question smoke test that caught a prompt that stopped citing; warm start; Workload Identity Federation and a gated deploy workflow (off) |
 | V · Production | 23–30 | | Cloud Run, observability, safe releases *(planned, not yet written)* |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).

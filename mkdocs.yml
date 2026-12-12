@@ -78,3 +78,4 @@ nav:
       - "25 · Deploying to Cloud Run": part5/ch25-deploy-cloud-run.md
       - "26 · Rate limits and cost": part5/ch26-rate-limits-cost.md
       - "27 · Observability": part5/ch27-observability.md
+      - "28 · Safe releases": part5/ch28-safe-releases.md
