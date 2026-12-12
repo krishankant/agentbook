@@ -102,7 +102,7 @@ def sample(store, since_s: float, n: int, now: float | None = None) -> list[dict
     picked += [("guard removed something", r) for r in store.list_records("flagged")]
 ```
 
-Each line in `evals/prod-review/<date>.jsonl` holds the question, the answer, the note, why it was picked, and an empty `label` for the reviewer. Before anything is written, every email address becomes `[email]` and every protected secret becomes `[removed]`. The reviewer needs to judge the answer, not know whose it was.
+Each line in `evals/prod-review/<date>.jsonl` holds the question, the answer, the note, why it was picked, and an empty `label` for the reviewer. Before anything is written, every email address becomes `[email]` and every protected secret becomes `[removed]`. That's not full anonymity: a customer's name, an order id, or anything else they typed can remain. So `evals/prod-review/` is in `.gitignore` and stays on the reviewer's machine. Copy a case into the evaluation set only after rewriting it with invented details, the way chapter 13's cases were written. (The book's final review caught both: at the tag `ch29` the folder wasn't ignored, and this paragraph claimed more than the redaction does.)
 
 Then a person labels each line, as in chapter 12: was the answer right, and if not, what should it have said? A bad answer becomes a new case in the evaluation set, and chapter 14's gate tests every later release on it. That's the loop from section 1: production finds the failure once, and the tests catch it every time after.
 

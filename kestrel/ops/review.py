@@ -2,7 +2,9 @@
 
 `kestrel prod sample --since 1d --n 20` collects the answers customers rated down and the answers the
 output guard had to change, redacts them, and writes them to evals/prod-review/<date>.jsonl, ready
-to be labelled like chapter 12's cases. Nothing in the file says who the customer was.
+to be labelled like chapter 12's cases. Email addresses and protected secrets are removed; names, order
+ids and anything else a customer typed can remain, so the folder is git-ignored and stays on the
+reviewer's machine.
 """
 
 from __future__ import annotations
