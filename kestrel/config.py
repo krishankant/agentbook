@@ -15,6 +15,7 @@ EVAL_CACHE_MODES = ("off", "record", "replay")
 GUARD_MODES = ("output", "off", "on")  # the first is the default
 GUARD_PROVIDERS = ("ollama", "fake")
 ENVS = ("dev", "production")       # the first is the default
+TRACE_MODES = ("off", "console", "gcp")
 STORES = ("sqlite", "firestore")
 MIN_SECRET_BYTES = 32
 DEFAULT_MODELS = {"fake": "fake", "ollama": "qwen3.5:4b", "anthropic": "claude-haiku-5-5", "openai": ""}
@@ -49,6 +50,9 @@ class Settings:
     price_out: float | None = None  # dollars per million output tokens
     daily_cap_usd: float = 2.0      # model spending per UTC day, across all instances
     fallback_model: str | None = None  # same provider, used when the main model is unavailable
+    # Chapter 27: where traces go (off, console, gcp), and the project they belong to.
+    trace: str = "off"
+    gcp_project: str | None = None
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -81,6 +85,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         price_out=_number(env, "KESTREL_PRICE_OUT", None),
         daily_cap_usd=_number(env, "KESTREL_DAILY_CAP_USD", 2.0),
         fallback_model=env.get("KESTREL_FALLBACK_MODEL", "").strip() or None,
+        trace=_choice(env, "KESTREL_TRACE", TRACE_MODES),
+        gcp_project=env.get("KESTREL_GCP_PROJECT", "").strip() or None,
     )
 
 

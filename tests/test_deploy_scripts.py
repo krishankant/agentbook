@@ -20,6 +20,7 @@ case "$*" in
   *"secrets versions describe"*) echo "projects/p/secrets/x/versions/3" ;;
   *"billing projects describe"*) echo "billingAccounts/0000-1111-2222" ;;
   *"run services describe"*) echo "https://kestrel-abc-uc.a.run.app" ;;
+  *"monitoring policies list"*) [ -n "${STUB_POLICIES:-}" ] && echo "projects/p/alertPolicies/1" ;;
 esac
 exit 0
 '''
@@ -163,3 +164,41 @@ def test_up_passes_prices_and_cap(stub):
 def test_up_requires_prices(stub):
     p, calls = run(stub, "up.sh", KESTREL_PRICE_IN="")
     assert p.returncode != 0 and "KESTREL_PRICE_IN" in p.stderr and _changes(calls) == []
+
+
+def test_alerts_creates_metrics_and_policies_named_kestrel(stub):
+    p, calls = run(stub, "alerts.sh", KESTREL_DAILY_CAP_USD="2", STUB_MISSING="metrics describe")
+    assert p.returncode == 0, p.stderr
+    metrics = [c for c in calls if c.startswith("logging metrics create")]
+    assert {c.split()[3] for c in metrics} == {"kestrel-not-done", "kestrel-guard-actions", "kestrel-cost",
+                                               "kestrel-spend-warning"}
+    policies = [c for c in calls if c.startswith("monitoring policies create")]
+    assert len(policies) == 2
+
+
+def test_alerts_dry_run_changes_nothing(stub):
+    p, calls = run(stub, "alerts.sh", DRY_RUN="1", STUB_MISSING="metrics describe")
+    assert p.returncode == 0, p.stderr
+    assert _changes(calls) == [] and p.stdout.count("+ gcloud logging metrics create") == 4
+
+
+def test_down_deletes_alerts_and_metrics(stub):
+    p, _ = run(stub, "down.sh", "--dry-run", "--yes", STUB_POLICIES="1")
+    planned = [l for l in p.stdout.splitlines() if l.startswith("+ gcloud")]
+    for metric in ("kestrel-not-done", "kestrel-guard-actions", "kestrel-cost", "kestrel-spend-warning"):
+        assert any(f"logging metrics delete {metric}" in l for l in planned), metric
+    assert any("monitoring policies delete" in l for l in planned)
+
+
+def test_alerts_email_channel_only_when_asked(stub):
+    p, calls = run(stub, "alerts.sh", STUB_MISSING="metrics describe")
+    assert not any("channels create" in c for c in calls)
+    p, calls = run(stub, "alerts.sh", STUB_MISSING="metrics describe", KESTREL_ALERT_EMAIL="ops@shop.example")
+    assert p.returncode == 0, p.stderr
+    assert any("channels create" in c and "email_address=ops@shop.example" in c for c in calls)
+
+
+def test_up_turns_on_tracing(stub):
+    p, calls = run(stub, "up.sh")
+    deploy, = [c for c in calls if c.startswith("run deploy kestrel")]
+    assert "KESTREL_TRACE=gcp" in deploy and "KESTREL_GCP_PROJECT=kestrel-demo" in deploy

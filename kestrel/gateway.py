@@ -12,7 +12,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from kestrel.models.base import ChatModel, ModelUnavailable
+from kestrel.telemetry import log_event
 from kestrel.types import Message, ModelResponse, ToolSpec, Usage
+
+
+WARN_AT = 0.8  # share of the daily cap at which a warning is logged
 
 
 class BudgetExhausted(ModelUnavailable):
@@ -72,5 +76,9 @@ class GatewayModel:
             if self.fallback is None:
                 raise
             response = self.fallback.complete(system, messages, tools)  # priced the same: a safe overestimate
-        self.meter.add(self.prices.cost(response.usage))
+        cost = self.prices.cost(response.usage)
+        total = self.meter.add(cost)
+        # Chapter 27: one warning when today's total first passes 80% of the cap; an alert watches for it.
+        if total - cost < WARN_AT * self.cap <= total:
+            log_event("spend_warning", severity="WARNING", cost_usd=round(total, 6))
         return response

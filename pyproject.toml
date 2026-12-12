@@ -10,6 +10,8 @@ dependencies = [
     "fastembed>=0.9",
     "google-cloud-firestore>=2.21",
     "openai>=3.65",
+    "opentelemetry-exporter-gcp-trace>=1.9",
+    "opentelemetry-sdk>=1.30",
     "uvicorn>=0.56.0",
 ]
 

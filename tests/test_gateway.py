@@ -85,3 +85,15 @@ def test_fallback_on_unavailable_only(tmp_path):
 
 def test_gateway_keeps_inner_name(tmp_path):
     assert GatewayModel(Fixed(), meter(tmp_path), PRICES, cap_usd=1).name == "fixed"
+
+
+def test_one_warning_when_spend_passes_80_percent(tmp_path, capsys):
+    import json
+
+    m = meter(tmp_path)
+    g = GatewayModel(Fixed(), m, PRICES, cap_usd=0.001)   # each call 0.00027: 80% (0.0008) is passed on call 3
+    for _ in range(3):
+        g.complete("s", [], [])
+    warnings = [json.loads(l) for l in capsys.readouterr().out.splitlines() if "spend_warning" in l]
+    assert len(warnings) == 1 and warnings[0]["severity"] == "WARNING"
+    assert warnings[0]["cost_usd"] == pytest.approx(0.00081)

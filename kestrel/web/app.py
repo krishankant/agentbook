@@ -12,6 +12,7 @@ identity of their own. Every conversation is stored under that identity.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -33,8 +34,11 @@ from kestrel.knowledge.citations import check_citations, retrieved_ids, strip_ci
 from kestrel.knowledge.keyword import Retriever
 from kestrel.models.base import ChatModel, ModelUnavailable
 from kestrel.hooks import Hooks
+from opentelemetry.trace import SpanKind
+
 from kestrel.gateway import BudgetExhausted, GatewayModel, Prices, SpendMeter
 from kestrel.limits import TokenBucket, client_ip
+from kestrel.telemetry import log_event, setup_telemetry
 from kestrel.resilience import RetryingModel
 from kestrel.security.approval import PendingActions
 from kestrel.shop import Shop
@@ -83,7 +87,7 @@ class CodeIn(BaseModel):
 def create_app(settings: Settings | None = None, model_factory: Callable[[], ChatModel] | None = None,
                store: Store | None = None, clock: Callable[[], float] = time.monotonic,
                now: Callable[[], float] = time.time,
-               outbox: Callable[[str, str], None] = log_outbox) -> FastAPI:
+               outbox: Callable[[str, str], None] = log_outbox, tracer=None) -> FastAPI:
     from kestrel.cli import build_agent, make_retriever  # the CLI's wiring, shared
 
     settings = settings or load_settings()
@@ -108,6 +112,7 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     model_factory = lambda: GatewayModel(raw_model_factory(), meter, prices,  # noqa: E731
                                          settings.daily_cap_usd, fallback=fallback)
     bucket = TokenBucket(settings.rate_per_min, settings.rate_burst, clock)
+    tracer = tracer or setup_telemetry(settings)  # chapter 27: KESTREL_TRACE=off sends spans nowhere
     app = FastAPI(title="Kestrel", docs_url=None, redoc_url=None, openapi_url=None)
 
     retriever: list[Retriever] = []
@@ -117,7 +122,9 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
         """Built on first use and kept: loading the embedding models takes seconds."""
         with lock:
             if not retriever:
-                retriever.append(make_retriever(settings))
+                # A span of its own: on a new instance this load is most of the first answer's wait.
+                with tracer.start_as_current_span("retriever.load"):
+                    retriever.append(make_retriever(settings))
             return retriever[0]
 
     @app.middleware("http")
@@ -233,21 +240,38 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                                              request.client.host if request.client else "")
         wait = bucket.take(key)
         if wait:
+            log_event("rate_limited", severity="WARNING", status=429)
             raise HTTPException(429, "You're sending messages too quickly. Please wait a moment.",
                                 headers={"Retry-After": str(math.ceil(wait))})
 
+        # Chapter 27: a short, one-way stand-in for the session id, to group a conversation's log
+        # lines without putting the id itself (which unlocks the conversation) in the logs.
+        session_hash = hashlib.sha256(session_id.encode()).hexdigest()[:16]
+
         def turn(emit: Callable[[dict], None]) -> None:
+            """The whole turn as one trace, ending in one log line about it."""
+            started = time.monotonic()
+            with tracer.start_as_current_span("http /chat", kind=SpanKind.SERVER,
+                                              attributes={"http.route": "/chat",
+                                                          "kestrel.session_hash": session_hash}) as span:
+                fields = answer(emit)
+                span.set_attribute("kestrel.stopped", fields["stopped"])
+                log_event("chat", severity="INFO" if fields["stopped"] == "done" else "WARNING",
+                          session_hash=session_hash, status=200,
+                          latency_ms=round((time.monotonic() - started) * 1000), **fields)
+
+        def answer(emit: Callable[[dict], None]) -> dict:
             try:
                 history = store.load_session(owner, session_id)
             except SessionCorrupt:
                 log.exception("session %s cannot be read", session_id)
                 emit({"type": "error", "text": CORRUPT})
                 emit({"type": "done", "stopped": "corrupt"})
-                return
+                return {"stopped": "corrupt"}
             if sum(1 for m in history if m.role == "user" and m.text) >= MAX_TURNS:
                 emit({"type": "error", "text": TOO_LONG})
                 emit({"type": "done", "stopped": "too_long"})
-                return
+                return {"stopped": "too_long"}
 
             names: dict[str, str] = {}  # tool call id -> tool name, to label each result
 
@@ -265,18 +289,18 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                                 customer=customer, retriever=shared_retriever(), on_step=on_step)
             agent.max_seconds = REQUEST_SECONDS
             agent.clock = clock
+            agent.tracer = tracer
             try:
                 result = agent.run(body.message, history)
-            except BudgetExhausted:
-                log.warning("daily model spending cap reached")  # an alert in chapter 27
+            except BudgetExhausted:  # the chat log line says stopped=budget, at WARNING
                 emit({"type": "error", "text": BUDGET})
                 emit({"type": "done", "stopped": "budget"})
-                return
+                return {"stopped": "budget"}
             except ModelUnavailable:
                 log.exception("model unavailable")  # the setup problem goes to the operator's log
                 emit({"type": "error", "text": UNAVAILABLE})
                 emit({"type": "done", "stopped": "unavailable"})
-                return
+                return {"stopped": "unavailable"}
             store.save_session(owner, session_id, result.messages)  # saved even if the customer has left
             text = result.text
             check = check_citations(text, retrieved_ids(result.messages))
@@ -285,6 +309,10 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
             emit({"type": "answer", "text": text or UNFINISHED,
                   "citations": [c for c in check.cited if c not in check.unknown]})
             emit({"type": "done", "stopped": result.stopped})
+            return {"stopped": result.stopped, "steps": result.steps,
+                    "tokens_in": result.usage.input_tokens, "tokens_out": result.usage.output_tokens,
+                    "cost_usd": round(prices.cost(result.usage), 6), "guard": len(result.guard),
+                    "citations_ok": not check.unknown}
 
         response = StreamingResponse(_stream(session_id, turn), media_type="text/event-stream",
                                      headers={"Cache-Control": "no-store"})

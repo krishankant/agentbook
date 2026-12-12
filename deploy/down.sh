@@ -1,5 +1,5 @@
 #!/bin/bash
-# Delete everything deploy/up.sh made (chapter 25), and nothing else.
+# Delete everything deploy/up.sh and deploy/alerts.sh made (chapters 25, 27), and nothing else.
 #   KESTREL_GCP_PROJECT=my-project bash deploy/down.sh --dry-run --yes   # show what would be deleted
 #   KESTREL_GCP_PROJECT=my-project bash deploy/down.sh --yes             # delete it
 # Firestore data (conversations, returns) is kept unless you add --delete-data.
@@ -43,6 +43,21 @@ if exists gcloud artifacts packages describe "$SERVICE" --repository=cloud-run-s
   run gcloud artifacts packages delete "$SERVICE" --repository=cloud-run-source-deploy --location="$REGION" \
     --project="$PROJECT" --quiet
 else gone "images of $SERVICE"; fi
+
+# Chapter 27's signals and alerts (deploy/alerts.sh)
+for metric in kestrel-not-done kestrel-guard-actions kestrel-spend-warning kestrel-cost; do
+  if exists gcloud logging metrics describe "$metric" --project="$PROJECT"; then
+    run gcloud logging metrics delete "$metric" --project="$PROJECT" --quiet
+  else gone "log metric $metric"; fi
+done
+for policy in $(gcloud monitoring policies list --filter='userLabels.app="kestrel"' --format='value(name)' \
+    --project="$PROJECT" 2>/dev/null || true); do
+  run gcloud monitoring policies delete "$policy" --project="$PROJECT" --quiet
+done
+for channel in $(gcloud beta monitoring channels list --filter='displayName="kestrel-email"' --format='value(name)' \
+    --project="$PROJECT" 2>/dev/null || true); do
+  run gcloud beta monitoring channels delete "$channel" --project="$PROJECT" --quiet
+done
 
 if [ "$DELETE_DATA" = 1 ]; then
   echo "Deleting the (default) Firestore database: every collection in it, Kestrel's and any other."

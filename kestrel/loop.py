@@ -7,6 +7,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from opentelemetry import trace
+
 from kestrel.context import fit_history
 from kestrel.hooks import Hooks
 from kestrel.models.base import ChatModel, ModelError, ModelUnavailable
@@ -41,8 +43,22 @@ class Agent:
     output_guard: Any = None                          # has .redact(text) -> (text, reasons)
     on_step: Callable[[str, object], None] = field(default=lambda kind, data: None)
     clock: Callable[[], float] = time.monotonic
+    tracer: Any = None                # chapter 27: an OpenTelemetry tracer; None records nothing
 
     def run(self, user_text: str, history: Sequence[Message] = ()) -> RunResult:
+        # One span for the whole run, with counts only: never the question or the answer.
+        with self._tracer().start_as_current_span("agent.run") as span:
+            result = self._run(user_text, history)
+            span.set_attribute("kestrel.stopped", result.stopped)
+            span.set_attribute("kestrel.steps", result.steps)
+            span.set_attribute("gen_ai.usage.input_tokens", result.usage.input_tokens)
+            span.set_attribute("gen_ai.usage.output_tokens", result.usage.output_tokens)
+            return result
+
+    def _tracer(self):
+        return self.tracer or trace.NoOpTracer()
+
+    def _run(self, user_text: str, history: Sequence[Message] = ()) -> RunResult:
         messages = [*history, Message(role="user", text=user_text)]
         usage = Usage()
         guard: list[str] = []
@@ -67,17 +83,29 @@ class Agent:
                 return RunResult("", messages, steps, usage, "time_limit", guard)
 
             visible = fit_history(messages, self.context_budget)  # the model sees a window...
-            try:
-                response = self.model.complete(self.system, visible, self.tools.specs())
-            except ModelUnavailable:
-                raise  # nothing will work until someone fixes the setup: let the caller say how
-            except ModelError:
-                return RunResult(SAFE_APOLOGY, messages, steps, usage, "model_error", guard)
+            # Span names and attributes follow OpenTelemetry's GenAI conventions: "chat {model}".
+            with self._tracer().start_as_current_span(
+                    f"chat {self.model.name}", kind=trace.SpanKind.CLIENT,
+                    attributes={"gen_ai.operation.name": "chat", "gen_ai.request.model": self.model.name}) as span:
+                try:
+                    response = self.model.complete(self.system, visible, self.tools.specs())
+                except ModelUnavailable:
+                    raise  # nothing will work until someone fixes the setup: let the caller say how
+                except ModelError as e:
+                    span.set_attribute("error.type", type(e).__name__)
+                    return RunResult(SAFE_APOLOGY, messages, steps, usage, "model_error", guard)
+                span.set_attribute("gen_ai.usage.input_tokens", response.usage.input_tokens)
+                span.set_attribute("gen_ai.usage.output_tokens", response.usage.output_tokens)
+                span.set_attribute("gen_ai.response.finish_reasons", [response.stop_reason])
             steps += 1
             usage = usage + response.usage
             message = response.message
             if self.output_guard is not None and message.text:
-                clean, reasons = self.output_guard.redact(message.text)
+                with self._tracer().start_as_current_span("guard.output") as span:
+                    clean, reasons = self.output_guard.redact(message.text)
+                    # The kind of each removal only ("email", "link"): a reason can hold the email itself.
+                    span.set_attribute("kestrel.guard.actions", len(reasons))
+                    span.set_attribute("kestrel.guard.kinds", sorted({r.split()[0] for r in reasons}))
                 if reasons:  # the history keeps the redacted text: a later turn can't quote the original
                     message = replace(message, text=clean)
                     guard += [f"output: {r}" for r in reasons]
@@ -91,11 +119,16 @@ class Agent:
     def _run_tool(self, call) -> ToolResult:
         self.on_step("call", call)
         hooks = self.hooks or Hooks()
-        decision = hooks.check(call)
-        if decision.allow:
-            result = self.tools.run(call)  # never raises: failures are error results
-        else:
-            result = ToolResult(call.id, f"denied by policy: {decision.reason}", is_error=True)
-        result = hooks.after(call, result)
+        # The tool's name, never its arguments or result: those hold order ids and emails.
+        with self._tracer().start_as_current_span(
+                f"execute_tool {call.name}",
+                attributes={"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": call.name}) as span:
+            decision = hooks.check(call)
+            if decision.allow:
+                result = self.tools.run(call)  # never raises: failures are error results
+            else:
+                result = ToolResult(call.id, f"denied by policy: {decision.reason}", is_error=True)
+            result = hooks.after(call, result)
+            span.set_attribute("kestrel.tool.error", result.is_error)
         self.on_step("result", result)
         return result
