@@ -70,6 +70,8 @@ class OpenAICompatModel:
 
         self._sdk = openai
         self._timeout = 120.0
+        # A blank OPENAI_BASE_URL (deploy/env.example lists it empty) means the default, never "" (final review).
+        base_url = base_url or os.environ.get("OPENAI_BASE_URL", "").strip() or "https://api.openai.com/v1"
         self._client = openai.OpenAI(base_url=base_url, api_key=key, timeout=self._timeout, max_retries=0)
         self.name = model
         self.call_timeout: float | None = None  # set by RetryingModel to the time left (final review)

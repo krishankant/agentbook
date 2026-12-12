@@ -438,3 +438,14 @@ def test_down_says_the_deploy_identity_is_gone_when_wif_was_never_run(stub):
     assert "workload-identity-pools delete" not in p.stdout
     assert "already gone: workload identity pool kestrel-github" in p.stdout
     assert "already gone: service account kestrel-deployer" in p.stdout
+
+
+def test_not_done_alert_text_agrees_with_the_corrected_runbook():
+    # Final review: the alert still said "roll back if it is new", the rule the game day proved harmful.
+    import json
+    import re
+
+    text = (ROOT / "deploy" / "alerts.sh").read_text()
+    body, = [b for b in re.findall(r"<<JSON\n(.*?)\nJSON\n", text, re.S) if "kestrel-not-done" in b]
+    doc = json.loads(body.replace("$CHANNELS", "[]"))["documentation"]["content"]
+    assert "if it is new" not in doc and "serves customers" in doc

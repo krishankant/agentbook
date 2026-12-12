@@ -60,7 +60,7 @@ So a small shop, at hundreds of questions a day, is likely to stay inside the fr
 
 ### 2.2 Costs that don't depend on traffic
 
-- **Images.** Every deploy stores an image in Artifact Registry: Kestrel's is 549 MB, compressed. Releases share most layers, but the total passes the free 0.5 GiB after the first image, and storage above it is charged by the GiB-month. After many releases, delete the old images: `deploy/down.sh` removes them all.
+- **Images.** Every deploy stores an image in Artifact Registry: Kestrel's is 549 MB, compressed, which is already a little over the free 0.5 GiB (about 537 MB) with the first image. Releases share most layers, and storage above the free amount is charged by the GiB-month. After many releases, delete old images in Artifact Registry, keeping the ones that still serve or might be rolled back to. (`deploy/down.sh` deletes all of them, along with the service: it's for the end, not for pruning.)
 - **Builds.** Each deploy builds from source with Cloud Build. The book's deploys took a few minutes each, well inside 2,500 free minutes.
 - **The budget alert** (chapter 25) costs nothing, and warns at 50%, 90% and 100% of the amount you set.
 

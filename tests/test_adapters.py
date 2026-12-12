@@ -169,3 +169,14 @@ def test_adapters_pass_the_retry_deadline_as_a_per_call_timeout():
         except RuntimeError:
             pass
         assert seen["timeout"] == 12.5, target
+
+
+def test_a_blank_openai_base_url_means_the_default(monkeypatch):
+    # Final review: deploy/env.example lists OPENAI_BASE_URL= empty; with `docker run --env-file`, the SDK
+    # took "" as the address and every chat failed.
+    from kestrel.models.openai_compat import OpenAICompatModel
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "")
+    assert str(OpenAICompatModel("m", api_key="k")._client.base_url).startswith("https://api.openai.com/")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://llm.shop.example/v1")
+    assert str(OpenAICompatModel("m", api_key="k")._client.base_url).startswith("https://llm.shop.example/v1")
