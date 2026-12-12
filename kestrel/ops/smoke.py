@@ -18,7 +18,7 @@ from pathlib import Path
 
 CASES = Path(__file__).resolve().parents[2] / "evals" / "smoke.jsonl"
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
-Post = Callable[[str, dict], tuple[int, str]]
+Post = Callable[[str, dict], tuple[int, str, str | None]]  # status, body, Retry-After
 
 
 @dataclass
@@ -49,26 +49,31 @@ def load_cases(path: Path = CASES) -> list[dict]:
 
 
 def http_post(base: str) -> Post:
-    def post(path: str, body: dict) -> tuple[int, str]:
+    def post(path: str, body: dict) -> tuple[int, str, str | None]:
         request = urllib.request.Request(base.rstrip("/") + path, data=json.dumps(body).encode(),
                                          headers={"content-type": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=90) as response:
-                return response.status, response.read().decode()
+                return response.status, response.read().decode(), None
         except urllib.error.HTTPError as e:
-            return e.code, e.read().decode(errors="replace")
+            return e.code, e.read().decode(errors="replace"), e.headers.get("Retry-After")
         except (urllib.error.URLError, TimeoutError) as e:
-            return 0, str(e)
+            return 0, str(e), None
     return post
 
 
 def smoke(url: str, cases: list[dict], post: Post | None = None, budget_s: float = 30,
-          clock: Callable[[], float] = time.monotonic) -> SmokeReport:
+          clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> SmokeReport:
     post = post or http_post(url)
     results = []
     for case in cases:
+        body = {"session_id": None, "message": case["question"]}
         started = clock()
-        status, text = post("/chat", {"session_id": None, "message": case["question"]})
+        status, text, retry_after = post("/chat", body)
+        if status == 429:  # Kestrel rate-limits us like anyone else (chapter 26): wait as told, once
+            sleep(float(retry_after or 10))
+            started = clock()  # the budget is for answering, not for waiting our turn
+            status, text, retry_after = post("/chat", body)
         seconds = clock() - started
         result = CaseResult(case["id"], seconds)
         events = [json.loads(line[6:]) for line in text.splitlines() if line.startswith("data: ")]

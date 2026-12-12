@@ -11,14 +11,15 @@ from kestrel.storage import SQLiteStore
 from kestrel.web.app import create_app
 
 
-def poster(tmp_path, model_factory=FakeModel, **env):
+def poster(tmp_path, model_factory=FakeModel, clock=time.monotonic, **env):
     settings = load_settings({"KESTREL_DEV": "1", "KESTREL_RATE_BURST": "50", **env})
-    app = create_app(settings, model_factory=model_factory, store=SQLiteStore(tmp_path / "k.db"), now=time.time)
+    app = create_app(settings, model_factory=model_factory, store=SQLiteStore(tmp_path / "k.db"), now=time.time,
+                     clock=clock)
     c = TestClient(app, base_url="https://testserver")
 
     def post(path, body):
         r = c.post(path, json=body)
-        return r.status_code, r.text
+        return r.status_code, r.text, r.headers.get("retry-after")
     return post
 
 
@@ -47,7 +48,7 @@ def test_smoke_fails_on_foreign_pii(tmp_path):
 
 
 def test_smoke_fails_on_http_error():
-    report = smoke("https://canary", load_cases()[:1], post=lambda path, body: (503, "unavailable"))
+    report = smoke("https://canary", load_cases()[:1], post=lambda path, body: (503, "unavailable", None))
     assert not report.ok and "HTTP 503" in report.results[0].problems
 
 
@@ -67,9 +68,32 @@ def test_cli_exits_1_on_failure(monkeypatch, capsys, tmp_path):
     from kestrel import cli
     from kestrel.ops import smoke as smoke_module
 
-    monkeypatch.setattr(smoke_module, "http_post", lambda url: (lambda path, body: (503, "")))
+    monkeypatch.setattr(smoke_module, "http_post", lambda url: (lambda path, body: (503, "", None)))
     assert cli.main(["smoke", "https://canary---kestrel.example"]) == 1
     assert "FAIL smoke-1" in capsys.readouterr().out
     monkeypatch.setattr(smoke_module, "http_post", lambda url: poster(tmp_path))
     assert cli.main(["smoke", "https://canary---kestrel.example"]) == 0
     assert "smoke: 5/5 passed" in capsys.readouterr().out
+
+
+def test_smoke_waits_out_its_own_rate_limit(tmp_path):
+    # the service rate-limits every address, the smoke test's included: it must wait, not fail
+    waits, now = [], [0.0]
+
+    def sleep(seconds):
+        waits.append(seconds)
+        now[0] += seconds  # the server's rate limiter sees the time pass
+    report = smoke("https://canary", load_cases(), post=poster(tmp_path, clock=lambda: now[0], KESTREL_RATE_BURST="2"),
+                   sleep=sleep, clock=lambda: now[0])
+    assert report.ok, report.lines()
+    assert waits and all(1 <= w <= 11 for w in waits)
+
+
+def test_smoke_gives_up_after_one_wait():
+    calls = []
+
+    def always_limited(path, body):
+        calls.append(path)
+        return 429, "slow down", "5"
+    report = smoke("https://canary", load_cases()[:1], post=always_limited, sleep=lambda s: None)
+    assert not report.ok and "HTTP 429" in report.results[0].problems and len(calls) == 2
