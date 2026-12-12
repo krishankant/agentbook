@@ -169,6 +169,29 @@ launch-check: 10/10 pass
 
 Notice the `scaling` line: "service-wide limit 20". Kestrel caps each *revision* at 2 instances. During a canary, two revisions can each run 2, so the real ceiling is 4. Cloud Run also has a service-wide limit, which here is 20. Kestrel's scripts never set it. The check passes, because the book's rule is per revision. But it says so out loud, which is what a check should do with something you might not know.
 
+### 4.6 And then, tearing it down
+
+The book's project was torn down after the review, with `deploy/down.sh --yes`, and the teardown failed halfway:
+
+```text
+Deleted package [kestrel].
+ERROR: (gcloud.logging.metrics.delete) FAILED_PRECONDITION: Cannot delete metric kestrel-not-done. That metric is still used in an alerting policy.
+```
+
+`down.sh` deleted chapter 27's log-based metrics before the alert policies that use them, and Google refuses that. Tests had checked that every resource was *listed* for deletion, which is exactly what launch-check's `teardown` check confirms too, but not the *order*. And the alerts arrived in chapter 27, two chapters after the last real teardown. The fix puts the policies first, with a test (`test_down_deletes_alert_policies_before_the_metrics_they_use`). Run again, the script skipped what was already gone and finished:
+
+```text
+  (already gone: service kestrel)
+…
+Deleted policy [5244042875230099098].
+…
+Deleted [kestrel-not-done].
+```
+
+The fix came after this chapter's tag. Tags never move, so `git checkout ch30` still has the old order: take `deploy/down.sh` from the branch's latest commit.
+
+Two lessons for the price of one. A plan that's never run is a guess, even when every item on it is right. And making the script safe to rerun, skipping what's already gone, is what turned a half-finished teardown into a two-minute fix.
+
 ## 5. Launch-check in your own routine
 
 - **Before launch,** and after any change to the project made by hand.
