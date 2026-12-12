@@ -115,3 +115,12 @@ def test_loading_the_retriever_is_its_own_span_once(traced):
     ask(c, "How long do I have to return a tent?")
     second = [s.name for s in exporter.get_finished_spans()]
     assert first.count("retriever.load") == 1 and "retriever.load" not in second
+
+
+def test_loading_and_saving_the_session_are_spans(traced):
+    c, exporter, _ = traced
+    ask(c, "How long do I have to return a tent?")
+    spans = {s.name: s for s in exporter.get_finished_spans()}
+    root = spans["http /chat"]
+    for name in ("store.load_session", "store.save_session"):
+        assert spans[name].parent.span_id == root.context.span_id, name

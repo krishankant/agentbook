@@ -262,7 +262,8 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
 
         def answer(emit: Callable[[dict], None]) -> dict:
             try:
-                history = store.load_session(owner, session_id)
+                with tracer.start_as_current_span("store.load_session"):
+                    history = store.load_session(owner, session_id)
             except SessionCorrupt:
                 log.exception("session %s cannot be read", session_id)
                 emit({"type": "error", "text": CORRUPT})
@@ -301,7 +302,8 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                 emit({"type": "error", "text": UNAVAILABLE})
                 emit({"type": "done", "stopped": "unavailable"})
                 return {"stopped": "unavailable"}
-            store.save_session(owner, session_id, result.messages)  # saved even if the customer has left
+            with tracer.start_as_current_span("store.save_session"):
+                store.save_session(owner, session_id, result.messages)  # saved even if the customer has left
             text = result.text
             check = check_citations(text, retrieved_ids(result.messages))
             if check.unknown:  # never show a citation to a passage nobody retrieved
