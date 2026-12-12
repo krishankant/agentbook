@@ -188,7 +188,7 @@ Deleted policy [5244042875230099098].
 Deleted [kestrel-not-done].
 ```
 
-The fix came after this chapter's tag. Tags never move, so `git checkout ch30` still has the old order: take `deploy/down.sh` from the branch's latest commit.
+The fix came after this chapter was first written. The chapter tags from `ch27` on hadn't been published yet, so they were updated to carry it: `git checkout ch30` has the right order.
 
 Two lessons for the price of one. A plan that's never run is a guess, even when every item on it is right. And making the script safe to rerun, skipping what's already gone, is what turned a half-finished teardown into a two-minute fix.
 

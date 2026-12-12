@@ -241,13 +241,17 @@ With `attempts=10`, the backoff keeps doubling (2 s, 4 s, 8 s) until the cap hol
 
 ### 4.4 The deadline
 
-A retry that finishes after the customer has given up helps nobody, and Cloud Run (chapter 25) cuts off any request after its timeout. So there's a deadline: **45 seconds from the first model call of the request**. Before each wait, `RetryingModel` checks whether the wait would end past the deadline. If it would, it raises the error now instead of sleeping uselessly. The agent loop's own time limit is set to the same 45 s for web requests, and the Cloud Run timeout will be 60 s, so the agent always stops before the platform does.
+A retry that finishes after the customer has given up helps nobody, and Cloud Run (chapter 25) cuts off any request after its timeout. So there's a deadline: **45 seconds from the first model call of the request**. Before each wait, `RetryingModel` checks whether the wait would end past the deadline, less the 1 second any new call needs. If it would, it raises the error now instead of sleeping uselessly. And before each call, it tells the model adapter how much time is left (`call_timeout`), so one slow call can't run on past the deadline either. (The book's final review added that second part: before it, the deadline only governed the waits, and one call could run for the adapter's full 120 seconds.) The agent loop's own time limit is set to the same 45 s for web requests, and the Cloud Run timeout will be 60 s, so the agent always stops before the platform does.
 
 ```python title="kestrel/resilience.py"
     def complete(self, system: str, messages: list[Message], tools: list[ToolSpec]) -> ModelResponse:
         if self._started is None:
             self._started = self._clock()
         for attempt in range(self.attempts):
+            if hasattr(self.inner, "call_timeout"):
+                # The deadline bounds each attempt too, not just the sleeps between them (final review):
+                # an adapter's own timeout (120 s) would outlast Cloud Run's 60.
+                self.inner.call_timeout = max(MIN_ATTEMPT_SECONDS, self.deadline - (self._clock() - self._started))
             try:
                 return self.inner.complete(system, messages, tools)
             except TransientModelError:
@@ -255,20 +259,20 @@ A retry that finishes after the customer has given up helps nobody, and Cloud Ru
                 # that failed together don't all retry at the same moment.
                 wait = min(self.cap, self.base * 2 ** attempt) * self._rand()
                 last_try = attempt == self.attempts - 1
-                if last_try or self._clock() + wait - self._started > self.deadline:
+                if last_try or self._clock() + wait - self._started > self.deadline - MIN_ATTEMPT_SECONDS:
                     raise
                 self._sleep(wait)
         raise AssertionError("unreachable")
 ```
 
-In plain words: try the call. If it fails with a transient error, work out the wait; if this was the last attempt, or the wait would end past the deadline, give up and raise the error; otherwise sleep and try again. `ModelUnavailable` and plain `ModelError` aren't caught here at all, so they go straight up: no point retrying a missing key.
+In plain words: give the call only the time that's left, and try it. If it fails with a transient error, work out the wait; if this was the last attempt, or the wait would leave less than a second before the deadline, give up and raise the error; otherwise sleep and try again. `ModelUnavailable` and plain `ModelError` aren't caught here at all, so they go straight up: no point retrying a missing key.
 
 A worked example from the tests, `test_retry_backoff_bounded_by_deadline`, with `base` = 4 s, a 10 s deadline and the random number fixed at 1:
 
 | Step | Clock | What happens |
 |---|---|---|
-| call 1 fails | 0 s | wait = 4 × 2⁰ = 4 s; 0 + 4 ≤ 10, so sleep |
-| call 2 fails | 4 s | wait = 4 × 2¹ = 8 s; 4 + 8 = 12 > 10, so **raise now** |
+| call 1 fails | 0 s | wait = 4 × 2⁰ = 4 s; 0 + 4 = 4 ≤ 10 − 1 = 9, so sleep |
+| call 2 fails | 4 s | wait = 4 × 2¹ = 8 s; 4 + 8 = 12 > 9, so **raise now** |
 
 The test checks that the clock never passed 10 s and that only one sleep (4 s) happened.
 
@@ -356,6 +360,8 @@ A right code is deleted at once, so it works once:
     def verify(self, email: str, code: str) -> str | None:
         """The customer's email if the code is right; None otherwise. A right code works once."""
         email = email.strip().lower()
+        if self._guesses_today(email) >= MAX_GUESSES_PER_DAY:
+            return None  # a new code resets a code's 5 attempts, never this
         key = self._key(email)
         record = self.store.get_record("codes", key)
         if record is None:
@@ -365,12 +371,16 @@ A right code is deleted at once, so it works once:
             return None
         if not hmac.compare_digest(record["hash"], self._code_hash(email, code.strip())):
             self.store.put_record("codes", key, {**record, "attempts": record["attempts"] + 1})
+            day = self._day_key(email)
+            self.store.put_record("guesses", day, {"n": self._guesses_today(email) + 1})
             return None
         self.store.delete_record("codes", key)
         return email
 ```
 
-Why 5 tries? A 6-digit code has 1,000,000 possibilities. With 5 guesses the chance of hitting it is 5 ÷ 1,000,000 = 0.0005%. Without a limit, a script could try them all in minutes. `hmac.compare_digest` compares in the same time whether the first digit or the last is wrong, so timing reveals nothing.
+Why 5 tries? A 6-digit code has 1,000,000 possibilities. With 5 guesses the chance of hitting it is 5 ÷ 1,000,000 = 0.0005%. Without a limit, a script could try them all in minutes.
+
+But 5 tries per *code* isn't enough on its own, because anyone can ask for a new code, and a new code starts with 5 fresh tries. Ask, guess 5 times, ask again: the limit never bites. The book's final review caught this, and the fix is a second counter per email per day, `MAX_GUESSES_PER_DAY = 20`, which a new code doesn't reset. Past 20 wrong guesses, that email gets no new code and no code works until the next day (UTC). Worked through: 20 guesses a day is a 20 ÷ 1,000,000 = 0.002% chance per day, and over a whole year of trying every day, 365 × 20 = 7,300 guesses, a 0.73% chance. From chapter 26 on, both sign-in endpoints are also rate-limited by address. `test_reissue_does_not_reset_attempts` checks the daily limit. `hmac.compare_digest` compares in the same time whether the first digit or the last is wrong, so timing reveals nothing.
 
 **Step 3, the cookie.** The cookie holds who you are and until when, as base64 text, then a dot, then an HMAC signature of that text with the server's secret (`KESTREL_SESSION_SECRET`):
 
@@ -565,16 +575,16 @@ The same page at phone width, after a reload (the conversation is redrawn from `
 ```text
 $ uv run pytest -q
 ...
-374 passed
+379 passed
 ```
 
 The new tests, by file:
 
 | File | Pins |
 |---|---|
-| `tests/test_resilience.py` | backoff values, the cap, full jitter, the deadline, a shared deadline, no retry on `ModelUnavailable` or a 400, tools never retried |
+| `tests/test_resilience.py` | backoff values, the cap, full jitter, the deadline, a shared deadline, each call bounded by the time left, no retry on `ModelUnavailable` or a 400, tools never retried |
 | `tests/test_adapters.py` | timeouts, 429 and 5xx become `TransientModelError` in both adapters |
-| `tests/test_auth.py` | the cookie round trip, forgeries, expiry; codes single-use, 10 minutes, 5 tries, stored hashed; one answer for known and unknown emails |
+| `tests/test_auth.py` | the cookie round trip, forgeries, expiry; codes single-use, 10 minutes, 5 tries, 20 wrong guesses a day across new codes, stored hashed; one answer for known and unknown emails |
 | `tests/test_web.py` | the event order, no arguments in steps, 413/422, CSP, no HTML sinks in `page.js`, sign-in, P4 in the web, approvals |
 | `tests/test_storage.py` | owners, ownerless rows unreadable until adopted, records |
 | `tests/test_cli.py` | escaping, `serve`, P4 in the CLI, `sessions` |

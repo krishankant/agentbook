@@ -102,7 +102,7 @@ def sample(store, since_s: float, n: int, now: float | None = None) -> list[dict
     picked += [("guard removed something", r) for r in store.list_records("flagged")]
 ```
 
-Each line in `evals/prod-review/<date>.jsonl` holds the question, the answer, the note, why it was picked, and an empty `label` for the reviewer. Before anything is written, every email address becomes `[email]` and every protected secret becomes `[removed]`. That's not full anonymity: a customer's name, an order id, or anything else they typed can remain. So `evals/prod-review/` is in `.gitignore` and stays on the reviewer's machine. Copy a case into the evaluation set only after rewriting it with invented details, the way chapter 13's cases were written. (The book's final review caught both: at the tag `ch29` the folder wasn't ignored, and this paragraph claimed more than the redaction does.)
+Each line in `evals/prod-review/<date>.jsonl` holds the question, the answer, the note, why it was picked, and an empty `label` for the reviewer. Before anything is written, every email address becomes `[email]` and every protected secret becomes `[removed]`. That's not full anonymity: a customer's name, an order id, or anything else they typed can remain. So `evals/prod-review/` is in `.gitignore` and stays on the reviewer's machine. Copy a case into the evaluation set only after rewriting it with invented details, the way chapter 13's cases were written. (The book's final review caught both: the folder wasn't ignored, and this paragraph claimed more than the redaction does.)
 
 Then a person labels each line, as in chapter 12: was the answer right, and if not, what should it have said? A bad answer becomes a new case in the evaluation set, and chapter 14's gate tests every later release on it. That's the loop from section 1: production finds the failure once, and the tests catch it every time after.
 
@@ -150,7 +150,7 @@ A setting that breaks the service on purpose needs strong guard rails, so there 
 
 1. **Production refuses it,** unless the revision's name contains `gameday`. Cloud Run tells every instance its revision name (`K_REVISION`), and chapter 24's start-up check reads it.
 2. **Only `release.sh gameday` sets it.** It deploys with `--no-traffic`, tagged `gameday`. A `KESTREL_FAULT` left in your shell is ignored by every other release.
-3. **`promote` refuses a gameday revision.** A `--no-traffic` deploy still becomes the newest revision, and at the tag `ch29` `promote` sent traffic to the newest. Without this check, the next promote would have sent every customer to the broken revision. (After the book's final review, `promote` names the revision tagged `canary` instead, and still refuses a gameday one: see chapter 28, section 4.2.)
+3. **`promote` refuses a gameday revision.** A `--no-traffic` deploy still becomes the newest revision. When `promote` sent traffic to the newest, the next promote would have sent every customer to the broken revision. Since the book's final review, `promote` names the revision tagged `canary` (chapter 28, section 4.2), and it still refuses one whose name says gameday.
 
 ## 5. Walk-through: the game day
 
@@ -290,7 +290,7 @@ uv run pytest -q tests/test_feedback.py tests/test_review.py tests/test_config.p
 4. What does `kestrel prod sample` remove before writing anything?
 5. Why couldn't `kestrel-5xx` detect the game day's failures?
 6. What three guard rails keep `KESTREL_FAULT` away from customers?
-7. Why does `promote` refuse when the newest revision is a gameday one?
+7. Why does `promote` refuse a gameday revision?
 8. How long after the threshold did the alert open, and why did it close?
 9. Which runbook instruction would have caused harm, and how?
 10. What does "blameless" mean in a postmortem?
@@ -304,7 +304,7 @@ uv run pytest -q tests/test_feedback.py tests/test_review.py tests/test_config.p
 4. Every email address, and every protected secret.
 5. The model's failure came back as a polite apology with HTTP 200.
 6. Production refuses it unless the revision's name contains `gameday`. Only `release.sh gameday` sets it, with no traffic. `promote` refuses a gameday revision.
-7. A `--no-traffic` deploy still becomes the newest revision, and at `ch29` `promote` sent all traffic to the newest. (It now promotes the canary by name.)
+7. A `--no-traffic` deploy still becomes the newest revision, and `promote` once sent all traffic to the newest. (It now promotes the canary by name, so the guard also checks the canary's name.)
 8. 3 minutes 51 seconds. It closed because its 5-minute window emptied after the questions stopped, not because anything was fixed.
 9. "Roll back if the failing revision is newer than `stable`." The gameday revision had no traffic, and rolling back would have moved every customer to an older revision.
 10. It looks for the causes that let a mistake through, "without indicting any individual or team".

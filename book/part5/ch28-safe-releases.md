@@ -99,7 +99,7 @@ A **tag** gives a revision its own address: `canary---kestrel-….run.app` reach
 
 ### 4.2 Promote and rollback
 
-`promote` sends 100% to the revision tagged `canary`, by name. (At the tag `ch28` it used `--to-latest`. The book's final review found why that's unsafe: "latest" means the newest revision that's *ready*, which may not be the canary that passed its smoke test. Since then, `promote` names the canary, and refuses one that has no traffic, because its smoke test failed. Take `deploy/release.sh` from the branch's latest commit.) `rollback` sends 100% back to the revision tagged `stable`, read from the service's own description:
+`promote` sends 100% to the revision tagged `canary`, by name. (It first used `--to-latest`. The book's final review found why that's unsafe: "latest" means the newest revision that's *ready*, which may not be the canary that passed its smoke test. So `promote` names the canary, and refuses one that has no traffic, because its smoke test failed.) `rollback` sends 100% back to the revision tagged `stable`, read from the service's own description:
 
 ```bash title="deploy/release.sh"
   rollback)
@@ -198,7 +198,7 @@ sequenceDiagram
 assertion.repository=='krishankant/agentbook' && assertion.ref=='refs/heads/main'
 ```
 
-A fork, another repository, or a branch other than `main` gets nothing. The deployer gets only what a deploy from source and a traffic change need. It may start Kestrel as `kestrel-run`, and act as nothing else. The tests check the condition, and that no key is ever created. Setting it up for real is an outward-facing change to the project and to the GitHub repository, so it waits for the shop's owner to decide. For this book, the answer was: not yet. If you do run it, `deploy/down.sh` deletes the deployer, its roles, the provider and the pool along with everything else. (That came from the book's final review: at the tag `ch28`, `down.sh` left them behind.)
+A fork, another repository, or a branch other than `main` gets nothing. The deployer gets only what a deploy from source and a traffic change need. It may start Kestrel as `kestrel-run`, and act as nothing else. The tests check the condition, and that no key is ever created. Setting it up for real is an outward-facing change to the project and to the GitHub repository, so it waits for the shop's owner to decide. For this book, the answer was: not yet. If you do run it, `deploy/down.sh` deletes the deployer, its roles, the provider and the pool along with everything else. (That came from the book's final review: before it, `down.sh` left them behind.)
 
 ## 8. Walk-through: the release that stopped citing
 

@@ -226,7 +226,7 @@ The 80% alert needs no clever arithmetic in Cloud Monitoring. The gateway alread
 
 Alerts go to the Cloud Console's Alerting page. Set `KESTREL_ALERT_EMAIL` when running `alerts.sh` to have them emailed too. The book's run didn't: an alert that emails is only as good as someone reading the email, and that's a decision for whoever runs the shop.
 
-`alerts.sh` is safe to run again: it updates metrics that exist and skips policies that exist. `down.sh` deletes all of it. (At the tags `ch27` to `ch30`, `down.sh` tries the metrics before the policies that use them, and Google refuses. [Chapter 30](ch30-launch.md#46-and-then-tearing-it-down) found it in the real teardown: use `deploy/down.sh` from the branch's latest commit.)
+`alerts.sh` is safe to run again: it updates metrics that exist and skips policies that exist. `down.sh` deletes all of it. (It deletes the policies first, then the metrics they use. Google refuses the other order, and [chapter 30](ch30-launch.md#46-and-then-tearing-it-down) found that out in the real teardown. The fix is in this chapter's tag too.)
 
 The first live run of `alerts.sh` made the four metrics and the 5xx policy, then stopped. Cloud Monitoring refused the spend policy: "non-empty content requires non-empty MIME type". Its documentation text needed `"mimeType": "text/markdown"` beside it. A test now reads both policies out of the script and checks that each one is valid JSON, is named `kestrel-`, and has a MIME type wherever it has documentation.
 
