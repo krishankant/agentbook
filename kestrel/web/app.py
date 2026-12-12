@@ -127,6 +127,16 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     model_factory = lambda: GatewayModel(raw_model_factory(), meter, prices,  # noqa: E731
                                          settings.daily_cap_usd, fallback=fallback)
     bucket = TokenBucket(settings.rate_per_min, settings.rate_burst, clock)
+    auth_bucket = TokenBucket(settings.rate_per_min, settings.rate_burst, clock)  # sign-in has its own budget
+
+    def limit_sign_in(request: Request) -> None:
+        """Final review: guessing codes, or flooding the outbox, costs one address its turn like chatting does."""
+        ip = client_ip(request.headers.get("x-forwarded-for"), request.client.host if request.client else "")
+        wait = auth_bucket.take("ip:" + ip)
+        if wait:
+            log_event("rate_limited", severity="WARNING", status=429)
+            raise HTTPException(429, "Too many sign-in attempts. Please wait a moment.",
+                                headers={"Retry-After": str(math.ceil(wait))})
     tracer = tracer or setup_telemetry(settings)  # chapter 27: KESTREL_TRACE=off sends spans nowhere
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -201,12 +211,14 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
         return session_id
 
     @app.post("/auth/start")
-    def auth_start(body: EmailIn) -> dict:
+    def auth_start(body: EmailIn, request: Request) -> dict:
+        limit_sign_in(request)
         codes.issue(body.email)  # the same answer whether or not the email has an account
         return {"message": SENT}
 
     @app.post("/auth/verify")
-    def auth_verify(body: CodeIn, response: Response) -> dict:
+    def auth_verify(body: CodeIn, response: Response, request: Request) -> dict:
+        limit_sign_in(request)
         email = codes.verify(body.email, body.code)
         if email is None:
             raise HTTPException(401, "That code is wrong or has expired. Ask for a new one.")
