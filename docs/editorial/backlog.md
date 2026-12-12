@@ -19,6 +19,8 @@ Part V's service needs (c).
 
 **B-T5 · P4 (FLAWS.md): a saved conversation is found by its session id alone.** **Done in ch23** (earlier than planned): sessions are keyed by owner; FLAWS.md, the ch22 recap and the index updated. Still open and planned for Part V (ch25). Keep FLAWS.md, the ch22 recap and the index in step when it lands.
 
+**B-T6 · A PDF of the whole book, built in CI.** The spec (§8) asks for one; no part has it yet. Build it in the Pages workflow (for example with a print stylesheet and a headless browser, or an MkDocs PDF plugin), check that Mermaid diagrams render in it, and attach it to each release. Not started.
+
 ## Content
 
 **B-C1 · Small-sample notes beside every security rate.** ch21 now gives the rule of three. ch18 and ch19 report rates on 4 attempts per category (for example 3/4 = 75%); add one sentence on what 4 attempts can and can't show. B-C4 below is the same item for its other chapters.
@@ -42,7 +44,7 @@ Part V's service needs (c).
 - ch13: dataset splits and the leak check.
 - ch20: where the input and output guards sit relative to the loop.
 
-## Part V plan (not started)
+## Part V plan (done: chapters 23–30, December 2026)
 
 Planned chapters, from `docs/superpowers/specs/2026-12-06-agentbook-design.md`:
 

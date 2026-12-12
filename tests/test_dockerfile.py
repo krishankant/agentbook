@@ -75,3 +75,13 @@ def test_container_starts_without_uv_or_a_writable_home():
     assert "--create-home" in users or "-m " in users
     after_index = steps[[i for i, s in enumerate(steps) if "kestrel index" in s][0]:]
     assert any("HF_HUB_OFFLINE=1" in s for s in after_index if s.startswith("ENV "))  # models are in the image
+
+
+def test_env_example_names_every_setting_the_deploy_passes():
+    import re
+
+    deploy = (ROOT / "deploy" / "lib.sh").read_text()
+    passed = set(re.findall(r"[,\"](KESTREL_[A-Z_]+|OPENAI_[A-Z_]+)=", deploy))
+    example = {l.split("=", 1)[0] for l in (ROOT / "deploy" / "env.example").read_text().splitlines()
+               if l and not l.startswith("#")}
+    assert passed and passed <= example, sorted(passed - example)

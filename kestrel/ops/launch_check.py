@@ -36,6 +36,15 @@ GATES = {  # the same commands as CI (chapters 14 and 22): run, then gate
 }
 
 
+def scratch_runs() -> list[Path]:
+    """The run files the gates above write, by exact name: the only files launch-check deletes."""
+    runs = []
+    for steps in GATES.values():
+        name = steps[0][steps[0].index("--name") + 1]
+        runs.append(Path("evals/runs") / (f"attacks-{name}.jsonl" if steps[0][1] == "attack" else f"{name}.jsonl"))
+    return runs
+
+
 @dataclass
 class Check:
     name: str
@@ -155,8 +164,8 @@ def gather_live(project: str, region: str = "us-central1") -> Facts:
             step_env["KESTREL_EXTRA_DOCS"] = "evals/attack-docs"
         gates[name] = all(subprocess.run(["uv", "run", *cmd], capture_output=True, env=step_env).returncode == 0
                           for cmd in steps)
-    for run in Path("evals/runs").glob("*launch*.jsonl"):  # the gates' own runs: scratch, not history
-        run.unlink()
+    for run in scratch_runs():  # the gates' own runs: scratch, not history
+        run.unlink(missing_ok=True)
     from kestrel.ops import smoke as smoke_module
 
     url = service["status"]["url"]

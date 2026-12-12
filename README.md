@@ -2,7 +2,7 @@
 
 **From API call to production: building an AI agent.** One book, one app. You start from a single call to a language model and build a support agent for a made-up outdoor-gear shop, Kestrel Outfitters: with tools, memory and retrieval, then evaluated, attacked and hardened.
 
-**Status:** Parts 0–IV (chapters 0–22) and chapters 23–29 are published, with code at tags `ch00`–`ch29`. The last chapter of Part V (chapter 30: launch) is being written.
+**Status:** complete. All 31 chapters (Parts 0–V) and appendices A–F are published, with code at tags `ch00`–`ch30`.
 
 The book is for someone who has called an LLM API and now has to ship an agent to real users. Every chapter explains the idea in general terms first, shows it in a real, publicly reported incident with a link to the source, and then builds it into the app with the exact commands and their real output.
 
@@ -42,7 +42,7 @@ No agent or RAG framework: the official model SDKs and the Python standard libra
 | | [27 · Observability](book/part5/ch27-observability.md) | `ch27` | OpenTelemetry spans with GenAI names; one JSON log line per question, tied to its trace; no customer text in either (tested); log metrics and two alerts; Cloud Run's missing `_Trace` bucket |
 | | [28 · Versioning and safe releases](book/part5/ch28-safe-releases.md) | `ch28` | `release.sh` canary, promote, rollback to a `stable` tag; a five-question smoke test that caught a prompt that stopped citing; warm start; Workload Identity Federation and a gated deploy workflow (off) |
 | | [29 · Quality in production, and incidents](book/part5/ch29-prod-quality-incidents.md) | `ch29` | `/feedback`, a redacted review sample, a fault injector refused outside a `gameday` revision, a `kestrel-not-done` alert, a runbook corrected by a live game day, and a blameless postmortem |
-| V · Production | 23–30 | | Cloud Run, observability, safe releases *(planned, not yet written)* |
+| | [30 · Launch: the production-readiness checklist](book/part5/ch30-launch.md) | `ch30` | `kestrel launch-check`: ten checks against the live project, each naming its chapter; 8/10 on the first run (a game-day leftover, and the checker's own bug), 10/10 after a release |
 
 The planted security flaws, and where each is fixed, are listed in [FLAWS.md](FLAWS.md).
 

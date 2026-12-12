@@ -1,5 +1,5 @@
 site_name: "From API call to production: building an AI agent"
-site_description: One support agent, built from a single model call to an evaluated, attacked and hardened agent behind a web service (Parts 0–IV and chapters 23–25 published; the rest of Part V, production on Google Cloud Run, being written).
+site_description: One support agent, built from a single model call to an evaluated, attacked and hardened agent running in production on Google Cloud Run, in 31 chapters and six appendices.
 site_url: https://krishankant.github.io/agentbook/
 repo_url: https://github.com/krishankant/agentbook
 repo_name: krishankant/agentbook
@@ -80,3 +80,11 @@ nav:
       - "27 · Observability": part5/ch27-observability.md
       - "28 · Safe releases": part5/ch28-safe-releases.md
       - "29 · Incidents": part5/ch29-prod-quality-incidents.md
+      - "30 · Launch": part5/ch30-launch.md
+  - Appendices:
+      - "A · Glossary": appendix/a-glossary.md
+      - "B · All sources": appendix/b-sources.md
+      - "C · Model providers and keys": appendix/c-providers.md
+      - "D · Cost of running it": appendix/d-cost.md
+      - "E · Other places to run it": appendix/e-other-platforms.md
+      - "F · Credits": appendix/f-credits.md

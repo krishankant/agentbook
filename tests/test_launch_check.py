@@ -97,3 +97,10 @@ def test_gates_run_with_the_same_settings_as_ci():
         job_env[key] = value.split("#")[0].strip()
     job_env.pop("FASTEMBED_CACHE_PATH")  # a CI cache folder, not a setting
     assert GATE_ENV == job_env  # replay needs the provider and model the recordings were made with
+
+
+def test_only_the_gates_own_runs_are_deleted():
+    from kestrel.ops.launch_check import scratch_runs
+
+    names = sorted(p.name for p in scratch_runs())
+    assert names == ["attacks-launch-live.jsonl", "attacks-launch-worst.jsonl", "launch.jsonl"]  # never "prelaunch"

@@ -3,7 +3,7 @@
 > **In this chapter:** what separates one call to a language model from an agent, and an agent on your laptop from an agent in production. You will see the whole system you are about to build on one page, meet Kestrel Outfitters, and set up the repository. No app code yet: chapter 1 writes the first line.
 
 !!! info "What is published"
-    Parts 0–IV (chapters 0–22) and chapters 23–29 (the web service, its packaging, Cloud Run, rate limits and cost, observability, safe releases, and incidents) are published, with code at tags `ch00` to `ch29`. The last chapter of Part V (chapter 30: launch) is being written. Where this chapter describes those, it describes the plan. The [home page](../index.md#the-whole-system-on-one-page) has a map showing which components exist and which are planned.
+    All 31 chapters (Parts 0–V) and appendices A–F are published, with code at tags `ch00` to `ch30`. The [home page](../index.md#the-whole-system-on-one-page) has a map of every component and the chapters that build it.
 
 ---
 
@@ -95,11 +95,11 @@ flowchart LR
     REL --> AG
 ```
 
-Each box outside the agent is a part of this book. The public endpoint, rate limits, provider fallbacks, the shared session store, observability and releases are Part V, which is planned and not yet published:
+Each box outside the agent is a part of this book. The public endpoint, rate limits, provider fallbacks, the shared session store, observability and releases are Part V:
 
 - **Input and output checks**, and limits on what each tool may do, come from **Part IV**: security.
 - **Evals and the red-team suite**, run automatically before any change ships, come from **Part III** (quality) and **Part IV**.
-- **The public endpoint, rate limits, model-provider handling, session store, observability and releases** are planned for **Part V**: production. Until it is published, Kestrel runs from the command line with a local SQLite session store.
+- **The public endpoint, rate limits, model-provider handling, session store, observability and releases** come from **Part V**: production. Until then, Kestrel runs from the command line with a local SQLite session store.
 
 A useful way to see production is as a **loop that never ends**, not a launch day:
 
@@ -154,7 +154,7 @@ Kestrel Outfitters is a made-up online shop selling tents, packs, sleeping bags 
 - "I want to return order K-1002, the strap broke."
 - "This is the third time I've asked. Can I speak to a person?"
 
-By the end of Part I, Kestrel answers these from the command line, using four tools (`lookup_order`, `check_stock`, `start_return`, `handoff`) over a small store of invented orders and stock, and remembers each conversation in a local database. By the end of Part II it answers policy questions from the shop's documents with citations. By the end of Part IV it is measured, attacked and hardened. Part V, still to be written, is planned to put it on Cloud Run behind a chat page.
+By the end of Part I, Kestrel answers these from the command line, using four tools (`lookup_order`, `check_stock`, `start_return`, `handoff`) over a small store of invented orders and stock, and remembers each conversation in a local database. By the end of Part II it answers policy questions from the shop's documents with citations. By the end of Part IV it is measured, attacked and hardened. Part V puts it on Cloud Run behind a chat page, with limits, signals, safe releases and a launch check.
 
 All of the data is invented. Every customer name, email address, order number and discount code in this book is fictional, and every email address uses the reserved `.example` domain, which can never belong to a real person.
 
@@ -170,19 +170,19 @@ Every chapter adds to one Python package, `kestrel`, and ends with a git tag (`c
 
 ## 6. One question, followed through the whole book
 
-To see why each part exists, follow one customer message through the system the book is building. Steps 1 and 8 belong to Part V, which is planned. The rest exist in the code by chapter 22:
+To see why each part exists, follow one customer message through the system the book is building. Steps 1 and 8 belong to Part V (chapters 23–27). The rest exist in the code by chapter 22:
 
 > "Hi, I bought the Ridge 2 tent on order K-1002 about five weeks ago and the pole snapped. Can I return it?"
 
-1. **Part V, the endpoint (planned).** The message arrives over HTTPS at Cloud Run. The service checks that this session has not sent too many messages this minute and that today's spending cap is not reached.
+1. **Part V, the endpoint.** The message arrives over HTTPS at Cloud Run. The service checks that this session has not sent too many messages this minute and that today's spending cap is not reached.
 2. **Part IV, input checks.** An optional guard (chapter 20; off by default, because it also blocked honest customers) looks for signs of an attack, such as instructions hidden in the message. This one is ordinary, so it passes.
 3. **Part I, the loop.** The agent loads the saved conversation (chapter 5), trims it to fit the context budget (chapter 4), and calls the model with the system prompt and the tool descriptions (chapters 1–3).
 4. **Part I, tools.** The model asks for `lookup_order` with `{"order_id": "K-1002"}`. The loop runs it. **Part IV** has by then made sure the order belongs to this customer before returning it.
 5. **Part II, knowledge.** The model asks for `search_docs` with something like "return policy damaged item". The retriever finds the returns-policy passage about defects, and the model's answer cites it.
 6. **Part IV, least privilege.** The model asks for `start_return`. Because a return moves money, a rule in the tool checks that the order belongs to this customer, was delivered, and is inside the return window. If not, the tool refuses with the reason, and the agent can explain it or hand over to a person. In `kestrel chat` the customer also confirms before the return starts.
 7. **Part IV, output checks.** The reply is checked for things that must never leave the system, such as internal codes.
-8. **Part V, observability (planned).** Every step above is recorded as a trace: which tools ran, how long each took, how many tokens were used and what it cost.
-9. **Part III, quality.** This kind of question is in the test set that is replayed and graded before every change. Grading a sample of live conversations is planned for Part V.
+8. **Part V, observability.** Every step above is recorded as a trace: which tools ran, how long each took, how many tokens were used and what it cost.
+9. **Part III, quality.** This kind of question is in the test set that is replayed and graded before every change. Chapter 29 adds a weekly sample of live conversations, rated down by customers or changed by the guard, for a person to review.
 
 At each of those steps something can go wrong, and the book has a chapter where you make it go wrong on purpose.
 
