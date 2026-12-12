@@ -36,6 +36,7 @@ class Store(Protocol):
     def put_record(self, kind: str, key: str, value: dict) -> None: ...
     def get_record(self, kind: str, key: str) -> dict | None: ...
     def delete_record(self, kind: str, key: str) -> None: ...
+    def list_records(self, kind: str) -> list[dict]: ...  # every record of a kind (chapter 29: feedback)
     # read, change and write one record atomically, even across servers (chapter 25): (before, after)
     def update_record(self, kind: str, key: str,
                       change: Callable[[dict | None], dict | None]) -> tuple[dict | None, dict | None]: ...
@@ -149,6 +150,11 @@ class SQLiteStore:
         with self._db() as db:
             row = db.execute("select value from records where kind = ? and key = ?", (kind, key)).fetchone()
         return None if row is None else json.loads(row[0])
+
+    def list_records(self, kind: str) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute("select value from records where kind = ? order by key", (kind,)).fetchall()
+        return [json.loads(r[0]) for r in rows]
 
     def delete_record(self, kind: str, key: str) -> None:
         with self._db() as db:

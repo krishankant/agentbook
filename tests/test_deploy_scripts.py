@@ -180,7 +180,7 @@ def test_alerts_creates_metrics_and_policies_named_kestrel(stub):
     assert {c.split()[3] for c in metrics} == {"kestrel-not-done", "kestrel-guard-actions", "kestrel-cost",
                                                "kestrel-spend-warning"}
     policies = [c for c in calls if c.startswith("monitoring policies create")]
-    assert len(policies) == 2
+    assert len(policies) == 3
 
 
 def test_alerts_dry_run_changes_nothing(stub):
@@ -217,7 +217,7 @@ def test_alert_policies_are_valid_json_with_documentation_type():
 
     text = (ROOT / "deploy" / "alerts.sh").read_text()
     bodies = re.findall(r"<<JSON\n(.*?)\nJSON\n", text, re.S)
-    assert len(bodies) == 2
+    assert len(bodies) == 3
     for body in bodies:
         policy = json.loads(body.replace("$CHANNELS", "[]").replace("${KESTREL_DAILY_CAP_USD:-2}", "2"))
         assert policy["displayName"].startswith("kestrel-") and policy["userLabels"] == {"app": "kestrel"}
@@ -335,3 +335,53 @@ def test_deploy_workflow_is_gated_and_keyless():
     assert any("deploy/release.sh canary 10" in s.get("run", "") for s in release["steps"])
     ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
     assert "workflow_call" in (ci.get("on") or ci.get(True))  # so deploy.yml can require it
+
+
+def test_alert_on_chats_that_did_not_finish_points_to_the_runbook():
+    import json
+    import re
+
+    text = (ROOT / "deploy" / "alerts.sh").read_text()
+    body, = [b for b in re.findall(r"<<JSON\n(.*?)\nJSON\n", text, re.S) if "kestrel-not-done" in b]
+    policy = json.loads(body.replace("$CHANNELS", "[]"))
+    condition = policy["conditions"][0]["conditionThreshold"]
+    assert "logging.googleapis.com/user/kestrel-not-done" in condition["filter"]
+    assert condition["thresholdValue"] == 3 and condition["aggregations"][0]["alignmentPeriod"] == "300s"
+    assert "docs/runbook.md" in policy["documentation"]["content"]
+
+
+def test_gameday_deploys_a_faulty_revision_with_no_traffic(stub):
+    p, calls = run(stub, "release.sh", "gameday", "error", STUB_DESCRIBE_JSON=describe(stub, SERVING))
+    assert p.returncode == 0, p.stderr
+    deploy, = [c for c in calls if c.startswith("run deploy kestrel")]
+    assert "--no-traffic" in deploy and "--tag=gameday" in deploy and "--revision-suffix=gameday-" in deploy
+    assert "KESTREL_FAULT=error" in deploy
+    assert not any("--to-tags" in c or "--to-latest" in c for c in calls)  # customers never reach it
+    assert "gameday---kestrel-abc-uc.a.run.app" in p.stdout
+
+
+def test_gameday_refuses_an_unknown_fault(stub):
+    p, calls = run(stub, "release.sh", "gameday", "explode", STUB_DESCRIBE_JSON=describe(stub, SERVING))
+    assert p.returncode != 0 and "slow, error or unavailable" in p.stderr
+    assert not any(c.startswith("run deploy") for c in calls)
+
+
+def test_an_ordinary_release_never_carries_a_fault(stub):
+    p, calls = run(stub, "release.sh", "canary", "10", KESTREL_SMOKE="true", KESTREL_FAULT="error",
+                   STUB_DESCRIBE_JSON=describe(stub, SERVING))
+    deploy, = [c for c in calls if c.startswith("run deploy kestrel")]
+    assert "KESTREL_FAULT" not in deploy
+
+
+def test_gameday_end_removes_the_tag(stub):
+    p, calls = run(stub, "release.sh", "gameday-end", STUB_DESCRIBE_JSON=describe(stub, SERVING))
+    assert p.returncode == 0, p.stderr
+    assert any("update-traffic" in c and "--remove-tags=gameday" in c for c in calls)
+
+
+def test_promote_refuses_when_the_latest_revision_is_a_gameday(stub):
+    data = {"status": {"latestCreatedRevisionName": "kestrel-gameday-061500", "traffic": [
+        {"revisionName": "kestrel-00009-new", "percent": 100}]}}
+    p, calls = run(stub, "release.sh", "promote", STUB_DESCRIBE_JSON=describe(stub, data))
+    assert p.returncode != 0 and "game day" in p.stderr
+    assert not any("update-traffic" in c for c in calls)

@@ -181,3 +181,13 @@ def test_production_requires_prices():
     s = load_settings({k: v for k, v in GOOD_PROD.items() if not k.startswith("KESTREL_PRICE")})
     problems = check_production(s, env={"OPENAI_API_KEY": "sk"})
     assert any("KESTREL_PRICE_IN" in p for p in problems)
+
+
+def test_fault_refused_in_production_without_gameday_tag():
+    from kestrel.config import check_production, load_settings
+
+    s = load_settings({**GOOD_PROD, "KESTREL_FAULT": "error"})
+    assert any("KESTREL_FAULT" in p for p in check_production(s, env={"OPENAI_API_KEY": "sk", "K_REVISION": "kestrel-v-abc-0101"}))
+    assert not any("KESTREL_FAULT" in p for p in check_production(s, env={"OPENAI_API_KEY": "sk",
+                                                                          "K_REVISION": "kestrel-gameday-0101"}))
+    assert load_settings({}).fault == "none"

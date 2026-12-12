@@ -46,6 +46,9 @@ class FakeCollection:
     def document(self, doc_id: str) -> FakeDocument:
         return FakeDocument(self.client, self.name, doc_id)
 
+    def stream(self):
+        return [FakeSnapshot(copy.deepcopy(v)) for (c, _), v in sorted(self.client.docs.items()) if c == self.name]
+
 
 class FakeTransaction:
     def __init__(self, client: "FakeClient") -> None:

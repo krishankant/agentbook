@@ -86,4 +86,17 @@ policy kestrel-spend-80 <<JSON
      "comparison": "COMPARISON_GT", "thresholdValue": 0, "duration": "0s"}}]}
 JSON
 
+# 3. Quality: more than 3 chats in 5 minutes that ended without a proper answer (chapter 29). The model
+#    failing comes back as a polite apology with HTTP 200, so the 5xx alert never sees it; this one does.
+policy kestrel-not-done <<JSON
+{"displayName": "kestrel-not-done", "userLabels": {"app": "kestrel"}, "combiner": "OR",
+ "notificationChannels": $CHANNELS,
+ "documentation": {"mimeType": "text/markdown", "content": "More than 3 chats in 5 minutes ended without an answer (model errors, step limits, budget). Follow docs/runbook.md: find a trace, check which revision, roll back if it is new."},
+ "conditions": [{"displayName": "chats not finished",
+   "conditionThreshold": {
+     "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/kestrel-not-done\"",
+     "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+     "comparison": "COMPARISON_GT", "thresholdValue": 3, "duration": "0s"}}]}
+JSON
+
 echo "Signals and alerts are set. See them at https://console.cloud.google.com/monitoring/alerting?project=$PROJECT"

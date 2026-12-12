@@ -21,7 +21,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter, SimpleSpanProcessor, SpanExporter
 
 ALLOWED_FIELDS = frozenset({"event", "session_hash", "stopped", "steps", "tokens_in", "tokens_out", "cost_usd",
-                            "guard", "citations_ok", "latency_ms", "status"})
+                            "guard", "citations_ok", "latency_ms", "status", "rating"})
 _project = ""  # set by setup_telemetry: the Google Cloud project, for the trace field
 
 

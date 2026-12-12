@@ -3,10 +3,13 @@
 #   bash deploy/release.sh canary 10   # deploy with no traffic, smoke-test it, then give it 10%
 #   bash deploy/release.sh promote     # give the new revision all the traffic
 #   bash deploy/release.sh rollback    # give all the traffic back to the revision tagged "stable"
+#   bash deploy/release.sh gameday error   # chapter 29: a revision that fails on purpose, with no traffic
+#   bash deploy/release.sh gameday-end     # take the gameday address away
 # Needs KESTREL_GCP_PROJECT, and for canary the same settings as deploy/up.sh (model and prices).
 . "$(dirname "$0")/lib.sh"
 
 SMOKE="${KESTREL_SMOKE:-uv run kestrel smoke}"   # tests replace it with true or false
+GAMEDAY_FAULT=""   # set only by the gameday command below, never from the environment
 
 describe_json() {
   gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json
@@ -20,6 +23,8 @@ what, status = sys.argv[1], json.load(sys.stdin).get("status", {})
 traffic = status.get("traffic", [])
 if what == "url":
     print(status.get("url", ""))
+elif what == "latest":    # the newest revision, with or without traffic
+    print(status.get("latestCreatedRevisionName", ""))
 elif what == "serving":   # the revision with the largest share of traffic now
     live = [t for t in traffic if t.get("percent", 0) > 0 and t.get("revisionName")]
     print(max(live, key=lambda t: t["percent"])["revisionName"] if live else "")
@@ -61,6 +66,10 @@ case "${1:-}" in
     ;;
   promote)
     require_project
+    # A gameday deploy is the newest revision too: "latest" would send every customer to it.
+    case "$(from_service latest)" in
+      *gameday*) die "the newest revision is a game day revision; release a real version with: release.sh canary 10" ;;
+    esac
     run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" --to-latest --quiet
     ;;
   rollback)
@@ -71,5 +80,21 @@ case "${1:-}" in
       --to-revisions="$stable=100" --quiet
     echo "All traffic is back on $stable."
     ;;
-  *) die "usage: release.sh canary <percent> | promote | rollback" ;;
+  gameday)
+    case "${2:-}" in slow|error|unavailable) ;; *) die "gameday needs a fault: slow, error or unavailable" ;; esac
+    require_model_settings
+    require_project
+    echo "== Game day: deploy a revision that fails on purpose ($2), with no traffic"
+    GAMEDAY_FAULT="$2"
+    deploy_kestrel --no-traffic --tag=gameday --revision-suffix="gameday-$(date -u +%H%M%S)"
+    url="$(from_service url)"
+    echo "It answers only at ${url/https:\/\//https://gameday---}. Customers stay where they were."
+    ;;
+  gameday-end)
+    require_project
+    run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --remove-tags=gameday --quiet
+    echo "The gameday address is gone. The revision stays in the list, with no traffic."
+    ;;
+  *) die "usage: release.sh canary <percent> | promote | rollback | gameday <slow|error|unavailable> | gameday-end" ;;
 esac

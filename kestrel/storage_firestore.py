@@ -48,6 +48,9 @@ class FirestoreStore:
         snap = self.client.collection(kind).document(key).get()
         return snap.to_dict() if snap.exists else None
 
+    def list_records(self, kind: str) -> list[dict]:
+        return [snap.to_dict() for snap in self.client.collection(kind).stream()]
+
     def delete_record(self, kind: str, key: str) -> None:
         self.client.collection(kind).document(key).delete()
 

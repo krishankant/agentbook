@@ -57,6 +57,9 @@ deploy_kestrel() {
   env_vars="$env_vars,KESTREL_DAILY_CAP_USD=${KESTREL_DAILY_CAP_USD:-2}"
   env_vars="$env_vars,KESTREL_TRACE=gcp,KESTREL_GCP_PROJECT=$PROJECT"
   [ -z "${OPENAI_BASE_URL:-}" ] || env_vars="$env_vars,OPENAI_BASE_URL=$OPENAI_BASE_URL"
+  # Chapter 29: only release.sh gameday sets this (never read from your shell), and the app refuses it
+  # unless the revision's name says gameday.
+  [ -z "${GAMEDAY_FAULT:-}" ] || env_vars="$env_vars,KESTREL_FAULT=$GAMEDAY_FAULT"
   run gcloud run deploy "$SERVICE" --source=. --region="$REGION" --project="$PROJECT" \
     --service-account="$RUN_SA" \
     --max-instances=2 --min-instances=0 --concurrency=8 --cpu=1 --memory=2Gi --timeout=60 \

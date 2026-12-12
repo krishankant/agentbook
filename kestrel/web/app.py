@@ -28,7 +28,9 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from kestrel.config import Settings, load_settings, make_model
 from kestrel.knowledge.citations import check_citations, retrieved_ids, strip_citations
@@ -76,6 +78,13 @@ class ChatIn(BaseModel):
     message: str
 
 
+class FeedbackIn(BaseModel):  # chapter 29: a thumbs up or down on one answer
+    session_id: str
+    turn: int = Field(ge=0)          # which answer in the conversation, from 0
+    rating: Literal["up", "down"]
+    note: str | None = Field(default=None, max_length=500)
+
+
 class EmailIn(BaseModel):
     email: str
 
@@ -110,6 +119,11 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     fallback = (make_model(replace(settings, model=settings.fallback_model))
                 if settings.fallback_model else None)
     raw_model_factory = model_factory
+    if settings.fault != "none":  # chapter 29's game day; production allows it only on a gameday revision
+        from kestrel.ops.faults import FaultyModel
+
+        unfaulty = raw_model_factory
+        raw_model_factory = lambda: FaultyModel(unfaulty(), settings.fault)  # noqa: E731
     model_factory = lambda: GatewayModel(raw_model_factory(), meter, prices,  # noqa: E731
                                          settings.daily_cap_usd, fallback=fallback)
     bucket = TokenBucket(settings.rate_per_min, settings.rate_burst, clock)
@@ -235,6 +249,23 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     def healthz() -> dict:
         return {"ok": True, "version": settings.version, "prompt": PROMPT, "model": settings.model}
 
+    @app.post("/feedback")
+    def feedback(body: FeedbackIn, request: Request) -> dict:
+        """A rating for one of your own answers. Anyone else's conversation is simply not found."""
+        owner = identity(request)
+        session_id = checked_session(body.session_id)
+        answers = [m for m in store.load_session(owner, session_id) if m.role == "assistant" and m.text]
+        if body.turn >= len(answers):
+            raise HTTPException(404, "There's no such answer in your conversation.")
+        owner_hash = hashlib.sha256(owner.encode()).hexdigest()[:16]
+        store.put_record("feedback", f"{owner_hash}:{session_id}:{body.turn}",
+                         {"owner": owner, "session_id": session_id, "turn": body.turn, "rating": body.rating,
+                          "note": body.note or "", "at": now()})
+        # The note can hold anything the customer typed, so it stays in the store, out of the logs.
+        log_event("feedback", session_hash=hashlib.sha256(session_id.encode()).hexdigest()[:16],
+                  rating=body.rating, status=200)
+        return {"ok": True}
+
     @app.post("/chat")
     def chat(body: ChatIn, request: Request) -> StreamingResponse:
         if len(body.message) > MAX_MESSAGE:
@@ -315,6 +346,12 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
                 return {"stopped": "unavailable"}
             with tracer.start_as_current_span("store.save_session"):
                 store.save_session(owner, session_id, result.messages)  # saved even if the customer has left
+            if result.guard:  # chapter 29: an answer the guard had to change is worth a person's look
+                turn = sum(1 for m in result.messages if m.role == "assistant" and m.text) - 1
+                owner_hash = hashlib.sha256(owner.encode()).hexdigest()[:16]
+                store.put_record("flagged", f"{owner_hash}:{session_id}:{max(turn, 0)}",
+                                 {"owner": owner, "session_id": session_id, "turn": max(turn, 0), "at": now(),
+                                  "kinds": sorted({g.split()[1] for g in result.guard if len(g.split()) > 1})})
             text = result.text
             check = check_citations(text, retrieved_ids(result.messages))
             if check.unknown:  # never show a citation to a passage nobody retrieved

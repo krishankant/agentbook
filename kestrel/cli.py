@@ -256,6 +256,21 @@ def _smoke(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def _prod(args: argparse.Namespace) -> int:
+    """Chapter 29: collect answers worth a person's look, redacted, for chapter 12-style labelling."""
+    from kestrel.ops import review
+
+    try:
+        since = review.parse_since(args.since)
+    except ValueError as exc:
+        print(f"kestrel: {exc}", file=sys.stderr)
+        return 2
+    rows = review.sample(open_store(load_settings()), since_s=since, n=args.n)
+    path = review.write_sample(rows, review.REVIEW_DIR)
+    print(f"{len(rows)} answer{'s' if len(rows) != 1 else ''} to review in {path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kestrel")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -281,6 +296,11 @@ def main(argv: list[str] | None = None) -> int:
     smoke = sub.add_parser("smoke", help="ask a deployed revision the five release questions (chapter 28)")
     smoke.add_argument("url", help="the revision's address, e.g. https://canary---kestrel-....run.app")
     smoke.add_argument("--budget", type=float, default=30, help="seconds allowed per question (default 30)")
+    prod = sub.add_parser("prod", help="look at production (chapter 29)")
+    prod_sub = prod.add_subparsers(dest="prod_command", required=True)
+    sample = prod_sub.add_parser("sample", help="export rated-down and guard-flagged answers for review")
+    sample.add_argument("--since", default="1d", help="how far back, e.g. 12h or 7d (default 1d)")
+    sample.add_argument("--n", type=int, default=20, help="at most this many answers (default 20)")
     add_eval_parser(sub)
     add_attack_parser(sub)
     args = parser.parse_args(argv)
@@ -288,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return {"ask": _ask, "chat": _chat, "index": _index, "search": _search, "eval": run_eval,
                 "attack": run_attack, "guard": run_guard, "serve": _serve, "sessions": _sessions,
-                "smoke": _smoke}[args.command](args)
+                "smoke": _smoke, "prod": _prod}[args.command](args)
     except (ModelUnavailable, SessionCorrupt) as exc:
         print(f"kestrel: {exc}", file=sys.stderr)
         return 2

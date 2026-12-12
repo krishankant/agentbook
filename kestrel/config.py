@@ -16,6 +16,7 @@ GUARD_MODES = ("output", "off", "on")  # the first is the default
 GUARD_PROVIDERS = ("ollama", "fake")
 ENVS = ("dev", "production")       # the first is the default
 TRACE_MODES = ("off", "console", "gcp")
+FAULTS = ("none", "slow", "error", "unavailable")  # chapter 29's game day
 STORES = ("sqlite", "firestore")
 MIN_SECRET_BYTES = 32
 DEFAULT_MODELS = {"fake": "fake", "ollama": "qwen3.5:4b", "anthropic": "claude-haiku-5-5", "openai": ""}
@@ -53,6 +54,7 @@ class Settings:
     # Chapter 27: where traces go (off, console, gcp), and the project they belong to.
     trace: str = "off"
     gcp_project: str | None = None
+    fault: str = "none"             # a fault injected on purpose, for a game day (chapter 29)
     warm: bool = False              # run one search at start-up, before taking traffic (chapter 28)
 
 
@@ -87,6 +89,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         daily_cap_usd=_number(env, "KESTREL_DAILY_CAP_USD", 2.0),
         fallback_model=env.get("KESTREL_FALLBACK_MODEL", "").strip() or None,
         trace=_choice(env, "KESTREL_TRACE", TRACE_MODES),
+        fault=_choice(env, "KESTREL_FAULT", FAULTS),
         gcp_project=env.get("KESTREL_GCP_PROJECT", "").strip() or None,
         warm=env.get("KESTREL_WARM", "").strip() == "1"
         or (env.get("KESTREL_WARM", "").strip() == "" and env.get("KESTREL_ENV", "").strip().lower() == "production"),
@@ -120,6 +123,9 @@ def check_production(settings: Settings, env: Mapping[str, str] | None = None) -
         problems.append(f"KESTREL_EVAL_CACHE is {settings.eval_cache}: production must call the model, not recordings")
     if settings.provider in KEY_FOR and (settings.price_in is None or settings.price_out is None):
         problems.append("KESTREL_PRICE_IN and KESTREL_PRICE_OUT are not set: the daily spend cap can't count")
+    if settings.fault != "none" and "gameday" not in env.get("K_REVISION", ""):
+        # Cloud Run sets K_REVISION to the revision's name: only a revision named for a game day may fail on purpose
+        problems.append(f"KESTREL_FAULT={settings.fault} is only allowed on a revision named ...-gameday-...")
     if settings.guards == "off":
         problems.append("KESTREL_GUARDS is off: replies would reach customers unchecked")
     return problems
