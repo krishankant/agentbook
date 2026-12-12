@@ -59,6 +59,7 @@ class AnthropicModel:
         self._client = anthropic.Anthropic(api_key=key)
         self.name = model
         self.max_tokens = max_tokens
+        self.call_timeout: float | None = None  # set by RetryingModel to the time left (final review)
 
     def complete(self, system: str, messages: list[Message], tools: list[ToolSpec]) -> ModelResponse:
         kwargs: dict[str, Any] = {
@@ -70,6 +71,8 @@ class AnthropicModel:
         if tools:
             kwargs["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.parameters} for t in tools]
         try:
+            if self.call_timeout is not None:
+                kwargs["timeout"] = self.call_timeout
             resp = self._client.messages.create(**kwargs)
         except self._sdk.APITimeoutError as exc:
             # A subclass of the connection error, but the server was reached and was slow.
