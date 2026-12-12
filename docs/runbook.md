@@ -5,6 +5,7 @@ the corrections are marked *(game day)*. Set these first, in every terminal you 
 
 ```text
 export KESTREL_GCP_PROJECT=YOUR-PROJECT
+export KESTREL_URL=YOUR-SERVICE-URL     # gcloud run services describe kestrel --region us-central1 --format="value(status.url)"
 P="--project $KESTREL_GCP_PROJECT"   # gcloud logging refuses --region (game day)
 R="--region us-central1"
 ```
@@ -69,7 +70,7 @@ model (`KESTREL_FALLBACK_MODEL`, chapter 26) with a normal release, or wait and 
 ## 4. Verify
 
 ```text
-uv run kestrel smoke https://kestrel-....run.app
+uv run kestrel smoke "$KESTREL_URL"
 ```
 
 Five passes on the customers' address, then rerun step 2's log query ten minutes later: no new lines from a

@@ -79,3 +79,4 @@ nav:
       - "26 · Rate limits and cost": part5/ch26-rate-limits-cost.md
       - "27 · Observability": part5/ch27-observability.md
       - "28 · Safe releases": part5/ch28-safe-releases.md
+      - "29 · Incidents": part5/ch29-prod-quality-incidents.md

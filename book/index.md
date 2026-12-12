@@ -5,9 +5,9 @@ You have called a language model from code. You sent a prompt, got text back, ma
 This book takes you there with one app, built one chapter at a time.
 
 !!! info "Publication status"
-    **Published: Parts 0–IV and chapters 23–28**, with code at git tags `ch00` to `ch28`.
+    **Published: Parts 0–IV and chapters 23–29**, with code at git tags `ch00` to `ch29`.
 
-    **Being written: the rest of Part V, chapters 29–30** (incidents and launch). Where earlier chapters mention those, they describe the plan.
+    **Being written: the last chapter of Part V, chapter 30** (launch). Where earlier chapters mention those, they describe the plan.
 
 ## What you can build now
 
@@ -23,11 +23,11 @@ It runs against a fake model with no API key, against a free local model through
 
 ## Part V: production
 
-[Chapter 23](part5/ch23-serving.md) puts the agent behind an HTTP service with a chat page, streaming, retries and real sign-in, and fixes P4. [Chapter 24](part5/ch24-packaging-config-secrets.md) packages it, [chapter 25](part5/ch25-deploy-cloud-run.md) runs it on **Google Cloud Run**, [chapter 26](part5/ch26-rate-limits-cost.md) adds rate limits and a daily cost cap, [chapter 27](part5/ch27-observability.md) adds traces, logs and alerts, and [chapter 28](part5/ch28-safe-releases.md) releases changes in small, reversible steps. The rest of Part V, being written, practises an incident and launches. Until those chapters are published, read anything the earlier chapters say about them as intent, not something you can run.
+[Chapter 23](part5/ch23-serving.md) puts the agent behind an HTTP service with a chat page, streaming, retries and real sign-in, and fixes P4. [Chapter 24](part5/ch24-packaging-config-secrets.md) packages it, [chapter 25](part5/ch25-deploy-cloud-run.md) runs it on **Google Cloud Run**, [chapter 26](part5/ch26-rate-limits-cost.md) adds rate limits and a daily cost cap, [chapter 27](part5/ch27-observability.md) adds traces, logs and alerts, [chapter 28](part5/ch28-safe-releases.md) releases changes in small, reversible steps, and [chapter 29](part5/ch29-prod-quality-incidents.md) collects feedback and rehearses an incident. Chapter 30, being written, launches. Until those chapters are published, read anything the earlier chapters say about them as intent, not something you can run.
 
 ## The whole system on one page
 
-The map below shows the major components and which chapters build them. Every box exists in the code at `ch28`. Arrows show requests and data. The table after the map gives the detail.
+The map below shows the major components and which chapters build them. Every box exists in the code at `ch29`. Arrows show requests and data. The table after the map gives the detail.
 
 ```mermaid
 flowchart LR
@@ -51,7 +51,7 @@ flowchart LR
         direction TB
         CHECKS["evals, attack suite,<br/>CI gates<br/>ch. 12–22"]
         OBS["traces, logs,<br/>signals, alerts<br/>ch. 27"]
-        OPS["canary releases,<br/>smoke test, rollback<br/>ch. 28"]
+        OPS["canary releases, rollback,<br/>game day, runbook<br/>ch. 28–29"]
     end
     C --> CLI
     C --> WEB
@@ -68,9 +68,9 @@ flowchart LR
     CHECKS -- "gate every release" --> OPS
 ```
 
-*Figure: Kestrel's architecture at `ch28`. In words: a customer uses the command line or the web service (chapter 23), which signs customers in with an emailed code and keeps each conversation under its owner. Either one runs the orchestrator, the agent loop. The loop calls a model through one interface (a fake model, Ollama, Anthropic or OpenAI), behind a gateway that prices each call and stops at a daily spend cap (chapter 26). It runs the tools the model asks for. The store tools act only for the customer named by a simulated sign-in, apply the returns policy in code, and in `kestrel chat` ask before starting a return. `search_docs` queries an index of the shop's documents. Conversations are saved in SQLite, or in Firestore on Cloud Run (chapter 25). An output guard checks every reply. Evaluations and attacks run the same loop on recorded or simulated model responses, and gate every change in CI. The web service rate-limits each person (chapter 26). Every question leaves a trace and one log line, which feed signals and alerts (chapter 27). Every release goes out as a canary, behind a smoke test, with a one-command rollback (chapter 28).*
+*Figure: Kestrel's architecture at `ch29`. In words: a customer uses the command line or the web service (chapter 23), which signs customers in with an emailed code and keeps each conversation under its owner. Either one runs the orchestrator, the agent loop. The loop calls a model through one interface (a fake model, Ollama, Anthropic or OpenAI), behind a gateway that prices each call and stops at a daily spend cap (chapter 26). It runs the tools the model asks for. The store tools act only for the customer named by a simulated sign-in, apply the returns policy in code, and in `kestrel chat` ask before starting a return. `search_docs` queries an index of the shop's documents. Conversations are saved in SQLite, or in Firestore on Cloud Run (chapter 25). An output guard checks every reply. Evaluations and attacks run the same loop on recorded or simulated model responses, and gate every change in CI. The web service rate-limits each person (chapter 26). Every question leaves a trace and one log line, which feed signals and alerts (chapter 27). Every release goes out as a canary, behind a smoke test, with a one-command rollback (chapter 28).*
 
-| Component | Where in the code | Chapters | Status at `ch28` |
+| Component | Where in the code | Chapters | Status at `ch29` |
 | --- | --- | --- | --- |
 | Command line (`ask`, `chat`, `search`, `index`, `eval`, `attack`, `serve`, `sessions`) | `kestrel/cli.py` | 1–23 | built |
 | Orchestrator: loop, context budget, limits, hooks, audit log | `kestrel/loop.py`, `context.py`, `hooks.py` | 2, 4, 6 | built |
@@ -87,6 +87,7 @@ flowchart LR
 | Rate limits, model gateway, daily spend cap | `kestrel/limits.py`, `kestrel/gateway.py` | 26 | built; checked live |
 | Traces, structured logs, log metrics, alerts | `kestrel/telemetry.py`, `deploy/alerts.sh` | 27 | built; checked live |
 | Canary releases, smoke test, rollback, keyless CI deploys | `deploy/release.sh`, `kestrel/ops/smoke.py`, `deploy/wif.sh` | 28 | built; canary and rollback run live, CI deploys off |
+| Feedback, review sample, game day, runbook, postmortem | `/feedback`, `kestrel/ops/review.py`, `kestrel/ops/faults.py`, `docs/runbook.md` | 29 | built; game day run live |
 
 Each part's recap ([I](part1/ch06-limits-hooks.md#7-part-i-recap-the-agent-so-far), [II](part2/ch11-grounded-citations.md#7-part-ii-recap-kestrels-knowledge), [III](part3/ch16-ci-gate.md#7-part-iii-recap-measuring-kestrel), [IV](part4/ch22-red-team-ci.md#7-part-iv-recap)) says which of these boxes that part added.
 

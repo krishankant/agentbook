@@ -19,7 +19,7 @@ apology "Sorry — I can't answer right now. Please try again." with HTTP 200.
 
 | Time | What happened |
 |---|---|
-| 05:47 | `deploy/alerts.sh` creates the `kestrel-not-done` alert (more than 3 unfinished chats in 5 minutes) |
+| 05:47:57 | `deploy/alerts.sh` creates the `kestrel-not-done` alert (more than 3 unfinished chats in 5 minutes) |
 | 05:48:07 | `release.sh gameday error` starts |
 | 05:51:05 | `kestrel-gameday-054807` is ready, 0% traffic; the production check accepted the fault because of the name |
 | 05:59:12 | First test question; the apology, `stopped: model_error`, 2.25 s |
