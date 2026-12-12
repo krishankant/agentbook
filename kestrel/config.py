@@ -42,6 +42,13 @@ class Settings:
     dev: bool = False               # KESTREL_DEV=1: local http, so the cookie can't be Secure-only
     env: str = "dev"                # dev or production: production refuses unsafe settings (chapter 24)
     store: str = "sqlite"           # sqlite (a local file) or firestore (Cloud Run, chapter 25)
+    # Chapter 26: how often one person may ask, and what the model may cost in a day.
+    rate_per_min: float = 6.0       # questions a minute per person, on each instance
+    rate_burst: int = 3             # questions in a row before the rate applies
+    price_in: float | None = None   # dollars per million input tokens, from the provider's price page
+    price_out: float | None = None  # dollars per million output tokens
+    daily_cap_usd: float = 2.0      # model spending per UTC day, across all instances
+    fallback_model: str | None = None  # same provider, used when the main model is unavailable
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -68,6 +75,12 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         dev=env.get("KESTREL_DEV", "").strip() == "1",
         env=_choice(env, "KESTREL_ENV", ENVS),
         store=_choice(env, "KESTREL_STORE", STORES),
+        rate_per_min=_number(env, "KESTREL_RATE_PER_MIN", 6.0),
+        rate_burst=_positive_int(env, "KESTREL_RATE_BURST", 3),
+        price_in=_number(env, "KESTREL_PRICE_IN", None),
+        price_out=_number(env, "KESTREL_PRICE_OUT", None),
+        daily_cap_usd=_number(env, "KESTREL_DAILY_CAP_USD", 2.0),
+        fallback_model=env.get("KESTREL_FALLBACK_MODEL", "").strip() or None,
     )
 
 
@@ -96,6 +109,8 @@ def check_production(settings: Settings, env: Mapping[str, str] | None = None) -
         problems.append("KESTREL_DEV=1: the sign-in cookie would be sent over plain http")
     if settings.eval_cache != "off":
         problems.append(f"KESTREL_EVAL_CACHE is {settings.eval_cache}: production must call the model, not recordings")
+    if settings.provider in KEY_FOR and (settings.price_in is None or settings.price_out is None):
+        problems.append("KESTREL_PRICE_IN and KESTREL_PRICE_OUT are not set: the daily spend cap can't count")
     if settings.guards == "off":
         problems.append("KESTREL_GUARDS is off: replies would reach customers unchecked")
     return problems
@@ -105,6 +120,19 @@ def _choice(env: Mapping[str, str], name: str, allowed: tuple[str, ...]) -> str:
     value = env.get(name, "").strip().lower() or allowed[0]
     if value not in allowed:
         raise ValueError(f"Unknown {name} {value!r}. Use one of: {', '.join(allowed)}")
+    return value
+
+
+def _number(env: Mapping[str, str], name: str, default: float | None) -> float | None:
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be a number, not {raw!r}") from None
+    if value < 0:
+        raise ValueError(f"{name} can't be negative")
     return value
 
 

@@ -328,3 +328,37 @@ def test_health_path_cloud_run_can_reach(store):
     # Cloud Run's front end answers paths ending in "z" itself (a 404 from Google): /healthz never arrives.
     r = client(store).get("/health")
     assert r.status_code == 200 and r.json()["ok"] is True
+
+
+def limited_client(store, **env):
+    settings = load_settings({"KESTREL_DEV": "1", **env})
+    return TestClient(create_app(settings, model_factory=FakeModel, store=store), base_url="https://testserver")
+
+
+def test_429_has_retry_after(store):
+    c = limited_client(store, KESTREL_RATE_PER_MIN="6", KESTREL_RATE_BURST="2")
+    codes = [chat(c, "Do you sell a winter sleeping bag?").status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    r = chat(c, "Do you sell a winter sleeping bag?")
+    assert r.status_code == 429 and 1 <= int(r.headers["Retry-After"]) <= 10
+
+
+def test_anonymous_visitors_share_their_address_limit(store):
+    # a new anonymous cookie costs nothing to get, so anonymous visitors are limited by address
+    settings = load_settings({"KESTREL_DEV": "1", "KESTREL_RATE_BURST": "1"})
+    app = create_app(settings, model_factory=FakeModel, store=store)
+    first = TestClient(app, base_url="https://testserver")
+    second = TestClient(app, base_url="https://testserver")  # no cookies: a "new visitor"
+    assert chat(first, "hi").status_code == 200
+    assert chat(second, "hi").status_code == 429
+
+
+def test_spend_shared_across_two_app_instances(store):
+    env = {"KESTREL_DEV": "1", "KESTREL_PRICE_IN": "1000", "KESTREL_PRICE_OUT": "1000",
+           "KESTREL_DAILY_CAP_USD": "0.01", "KESTREL_RATE_BURST": "100"}
+    one = TestClient(create_app(load_settings(env), model_factory=FakeModel, store=store), base_url="https://testserver")
+    two = TestClient(create_app(load_settings(env), model_factory=FakeModel, store=store), base_url="https://testserver")
+    assert any(e["type"] == "answer" for e in events(chat(one, "Do you sell a winter sleeping bag?")))
+    got = events(chat(two, "Do you sell a winter sleeping bag?"))
+    assert got[-1] == {"type": "done", "stopped": "budget"}
+    assert any(e["type"] == "error" and "today" in e["text"] for e in got)

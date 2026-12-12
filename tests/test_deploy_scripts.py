@@ -38,7 +38,7 @@ def stub(tmp_path):
 def run(stub, script, *args, stdin="", **env):
     base = {"PATH": f"{stub / 'bin'}:/usr/bin:/bin", "HOME": str(stub), "GCLOUD_LOG": str(stub / "log"),
             "GCLOUD_STDIN": str(stub / "stdin"), "STUB_PROJECT": "kestrel-demo", "KESTREL_GCP_PROJECT": "kestrel-demo",
-            "KESTREL_MODEL": "gpt-x-mini"}
+            "KESTREL_MODEL": "gpt-x-mini", "KESTREL_PRICE_IN": "0.15", "KESTREL_PRICE_OUT": "0.60"}
     p = subprocess.run(["/bin/bash", str(ROOT / "deploy" / script), *args], input=stdin, capture_output=True,
                        text=True, env={**base, **env}, cwd=ROOT, timeout=60)
     calls = (stub / "log").read_text().splitlines() if (stub / "log").exists() else []
@@ -150,3 +150,16 @@ def test_up_accepts_a_key_without_a_final_newline(stub):
     p, calls = run(stub, "up.sh", stdin="sk-SECRET-123", STUB_MISSING="secrets describe")
     assert p.returncode == 0, p.stderr
     assert "sk-SECRET-123" in (stub / "stdin").read_text().splitlines()
+
+
+def test_up_passes_prices_and_cap(stub):
+    p, calls = run(stub, "up.sh", KESTREL_DAILY_CAP_USD="1.50")
+    assert p.returncode == 0, p.stderr
+    deploy, = [c for c in calls if c.startswith("run deploy kestrel")]
+    for setting in ("KESTREL_PRICE_IN=0.15", "KESTREL_PRICE_OUT=0.60", "KESTREL_DAILY_CAP_USD=1.50"):
+        assert setting in deploy, setting
+
+
+def test_up_requires_prices(stub):
+    p, calls = run(stub, "up.sh", KESTREL_PRICE_IN="")
+    assert p.returncode != 0 and "KESTREL_PRICE_IN" in p.stderr and _changes(calls) == []

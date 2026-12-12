@@ -1,11 +1,15 @@
 #!/bin/bash
 # Deploy Kestrel to Cloud Run (chapter 25). Run from the repository root:
-#   KESTREL_GCP_PROJECT=my-project KESTREL_MODEL=gpt-4o-mini bash deploy/up.sh
+#   KESTREL_GCP_PROJECT=my-project KESTREL_MODEL=gpt-4o-mini KESTREL_PRICE_IN=0.15 KESTREL_PRICE_OUT=0.60 \
+#     bash deploy/up.sh
 # The first time, it asks for the model API key on standard input. The key never appears in a command line.
 # Run deploy/budget.sh first, and deploy/down.sh when you're done.
 . "$(dirname "$0")/lib.sh"
 
 [ -n "${KESTREL_MODEL:-}" ] || die "set KESTREL_MODEL to the model name your provider uses"
+# The model's published prices (dollars per million tokens), so the daily spend cap can count (chapter 26)
+[ -n "${KESTREL_PRICE_IN:-}" ] && [ -n "${KESTREL_PRICE_OUT:-}" ] \
+  || die "set KESTREL_PRICE_IN and KESTREL_PRICE_OUT from your provider's price page (e.g. 0.15 and 0.60)"
 require_project
 
 echo "== 1. APIs"
@@ -64,6 +68,8 @@ echo "== 5. Build and deploy (Cloud Build makes the image from the Dockerfile)"
 VERSION="$(git rev-parse --short HEAD 2>/dev/null || echo dev)"
 ENV_VARS="KESTREL_ENV=production,KESTREL_PROVIDER=openai,KESTREL_MODEL=$KESTREL_MODEL,KESTREL_STORE=firestore"
 ENV_VARS="$ENV_VARS,KESTREL_EMBEDDER=fastembed,KESTREL_RETRIEVER=rerank,KESTREL_VERSION=$VERSION"
+ENV_VARS="$ENV_VARS,KESTREL_PRICE_IN=$KESTREL_PRICE_IN,KESTREL_PRICE_OUT=$KESTREL_PRICE_OUT"
+ENV_VARS="$ENV_VARS,KESTREL_DAILY_CAP_USD=${KESTREL_DAILY_CAP_USD:-2}"
 [ -z "${OPENAI_BASE_URL:-}" ] || ENV_VARS="$ENV_VARS,OPENAI_BASE_URL=$OPENAI_BASE_URL"
 run gcloud run deploy "$SERVICE" --source=. --region="$REGION" --project="$PROJECT" \
   --service-account="$RUN_SA" \

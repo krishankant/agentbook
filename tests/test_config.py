@@ -72,7 +72,7 @@ def test_session_secret_and_dev_flag():
 
 GOOD_PROD = {
     "KESTREL_ENV": "production", "KESTREL_PROVIDER": "openai", "KESTREL_MODEL": "gpt-x-mini",
-    "KESTREL_SESSION_SECRET": "x" * 32,
+    "KESTREL_SESSION_SECRET": "x" * 32, "KESTREL_PRICE_IN": "0.15", "KESTREL_PRICE_OUT": "0.60",
 }
 
 
@@ -162,3 +162,22 @@ def test_missing_model_key_is_a_problem():
     assert check_production(s, env={"OPENAI_API_KEY": "sk-test"}) == []
     a = load_settings({**GOOD_PROD, "KESTREL_PROVIDER": "anthropic", "KESTREL_MODEL": ""})
     assert any("ANTHROPIC_API_KEY" in p for p in check_production(a, env={}))
+
+
+def test_limits_and_prices_parse():
+    from kestrel.config import load_settings
+
+    s = load_settings({})
+    assert (s.rate_per_min, s.rate_burst, s.daily_cap_usd, s.price_in, s.price_out) == (6.0, 3, 2.0, None, None)
+    s = load_settings({"KESTREL_RATE_PER_MIN": "12", "KESTREL_RATE_BURST": "5", "KESTREL_DAILY_CAP_USD": "0.5",
+                       "KESTREL_PRICE_IN": "0.15", "KESTREL_PRICE_OUT": "0.60", "KESTREL_FALLBACK_MODEL": "gpt-x-nano"})
+    assert (s.rate_per_min, s.rate_burst, s.daily_cap_usd, s.price_in, s.price_out, s.fallback_model) == (
+        12.0, 5, 0.5, 0.15, 0.60, "gpt-x-nano")
+
+
+def test_production_requires_prices():
+    from kestrel.config import check_production, load_settings
+
+    s = load_settings({k: v for k, v in GOOD_PROD.items() if not k.startswith("KESTREL_PRICE")})
+    problems = check_production(s, env={"OPENAI_API_KEY": "sk"})
+    assert any("KESTREL_PRICE_IN" in p for p in problems)

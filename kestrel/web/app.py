@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import queue
 import re
 import secrets
 import threading
 import time
+from dataclasses import replace
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -31,6 +33,8 @@ from kestrel.knowledge.citations import check_citations, retrieved_ids, strip_ci
 from kestrel.knowledge.keyword import Retriever
 from kestrel.models.base import ChatModel, ModelUnavailable
 from kestrel.hooks import Hooks
+from kestrel.gateway import BudgetExhausted, GatewayModel, Prices, SpendMeter
+from kestrel.limits import TokenBucket, client_ip
 from kestrel.resilience import RetryingModel
 from kestrel.security.approval import PendingActions
 from kestrel.shop import Shop
@@ -50,6 +54,7 @@ PROMPT = "system@v4"
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
+BUDGET = "Sorry — the assistant has reached today's limit. Please try again tomorrow."
 UNAVAILABLE = "Sorry — the assistant is unavailable right now. Please try again in a few minutes."
 FAILED = "Sorry — something went wrong on our side. Please try again."
 UNFINISHED = "Sorry — I couldn't finish that. Please try again, or ask for a person."
@@ -93,6 +98,16 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
     pending = PendingActions(store, shop)
     # One RetryingModel per request: its deadline covers every retry in that request.
     model_factory = model_factory or (lambda: RetryingModel(make_model(settings), deadline=REQUEST_SECONDS))
+    # Chapter 26: every model call goes through the gateway, which counts what it cost and stops
+    # at the daily cap. It sits outside the retries, so the cap is checked once per call.
+    meter = SpendMeter(store)
+    prices = Prices(settings.price_in or 0.0, settings.price_out or 0.0)
+    fallback = (make_model(replace(settings, model=settings.fallback_model))
+                if settings.fallback_model else None)
+    raw_model_factory = model_factory
+    model_factory = lambda: GatewayModel(raw_model_factory(), meter, prices,  # noqa: E731
+                                         settings.daily_cap_usd, fallback=fallback)
+    bucket = TokenBucket(settings.rate_per_min, settings.rate_burst, clock)
     app = FastAPI(title="Kestrel", docs_url=None, redoc_url=None, openapi_url=None)
 
     retriever: list[Retriever] = []
@@ -212,6 +227,14 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
         cookie = Response()  # collects a new visitor's cookie before the stream starts
         owner = identity(request, cookie)
         customer = customer_of(owner)
+        # Signed-in customers are limited by who they are. A new anonymous cookie costs nothing to
+        # get, so anonymous visitors are limited by their address instead.
+        key = customer or "ip:" + client_ip(request.headers.get("x-forwarded-for"),
+                                             request.client.host if request.client else "")
+        wait = bucket.take(key)
+        if wait:
+            raise HTTPException(429, "You're sending messages too quickly. Please wait a moment.",
+                                headers={"Retry-After": str(math.ceil(wait))})
 
         def turn(emit: Callable[[dict], None]) -> None:
             try:
@@ -244,6 +267,11 @@ def create_app(settings: Settings | None = None, model_factory: Callable[[], Cha
             agent.clock = clock
             try:
                 result = agent.run(body.message, history)
+            except BudgetExhausted:
+                log.warning("daily model spending cap reached")  # an alert in chapter 27
+                emit({"type": "error", "text": BUDGET})
+                emit({"type": "done", "stopped": "budget"})
+                return
             except ModelUnavailable:
                 log.exception("model unavailable")  # the setup problem goes to the operator's log
                 emit({"type": "error", "text": UNAVAILABLE})
