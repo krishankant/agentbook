@@ -95,3 +95,27 @@ def test_codes_are_stored_hashed(tmp_path):
     codes.issue(ANA)
     raw = (tmp_path / "k.db").read_bytes()
     assert outbox.sent[0][1].encode() not in raw and ANA.encode() not in raw
+
+
+def test_reissue_does_not_reset_attempts(tmp_path):
+    # Final review: "request a code, guess 5 times, repeat" was unlimited. Wrong guesses now count per
+    # email per UTC day, whichever code they were aimed at.
+    from kestrel.web.auth import MAX_GUESSES_PER_DAY
+
+    clock = [1_800_000_000.0]
+    codes, outbox = _codes(tmp_path, clock)
+    wrong = 0
+    while wrong < MAX_GUESSES_PER_DAY:
+        codes.issue(ANA)
+        for _ in range(MAX_ATTEMPTS):
+            if wrong < MAX_GUESSES_PER_DAY:
+                codes.verify(ANA, "000000" if outbox.sent[-1][1] != "000000" else "111111")
+                wrong += 1
+    sent_before = len(outbox.sent)
+    codes.issue(ANA)
+    assert len(outbox.sent) == sent_before            # no new code today: the same answer, silently
+    right = outbox.sent[-1][1]
+    assert codes.verify(ANA, right) is None            # even a right code, for the rest of the day
+    clock[0] += 86_400                                 # tomorrow
+    codes.issue(ANA)
+    assert codes.verify(ANA, outbox.sent[-1][1]) == ANA
